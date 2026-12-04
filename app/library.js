@@ -286,6 +286,10 @@ async function openLibrary() {
     if (library.backend.watchMeta) {
       library.backend.watchMeta("emby", data => { embyNow = data; syncWatchingOrder() || applyNowWatching(); });
       library.backend.watchMeta("embyMarked", onEmbyMarked);
+      // The bridge asking which library show an Emby series is (embyAsk),
+      // and the answers given (embyAnswers).
+      library.backend.watchMeta("embyAsk", data => { embyAsk = data; paintEmbyAsk(); });
+      library.backend.watchMeta("embyAnswers", data => { embyAnswers = data || {}; paintEmbyAsk(); });
       // The computer bridge's pulse, for the dot on the Settings button.
       library.backend.watchMeta(BridgeStatus.META, data => { bridgeStatusDoc = data; paintBridgeAlert(); });
     }
@@ -480,6 +484,101 @@ function showCornerToast(lines) {
   clearTimeout(cornerToastTimer);
   requestAnimationFrame(() => el.classList.add("show"));
   cornerToastTimer = setTimeout(() => el.classList.remove("show"), 10000);
+}
+
+// "Which show is this?" from Emby: tools/emby-bridge asks (meta embyAsk)
+// when a series that isn't in the library starts playing and may be one
+// that is - Emby can pin a file on the wrong show ("The Chef" S03E05 taken
+// for "The French Chef", 1963). A card in the top corner stays until it's
+// answered: the library shows it may be (a Ready to Watch show whose next
+// episode is this one first), add it as a new show, or ignore it. The
+// answer goes to meta embyAnswers, kept for good: the bridge marks the
+// waiting episodes and sends the series' later ones the same way.
+let embyAsk = null;
+let embyAnswers = {};
+let embyAskShown = null; // the series id on the card
+const embyAskPosters = new Map(); // tmdb id -> poster url, or null
+
+function openEmbyQuestions() {
+  return Object.values((embyAsk && embyAsk.questions) || {})
+    .filter(q => q && q.seriesId && !(embyAnswers[q.seriesId] && embyAnswers[q.seriesId].kind))
+    .sort((a, b) => String(a.askedAt).localeCompare(String(b.askedAt)));
+}
+
+// A candidate's poster: from the panels if it's there, else TMDB's.
+function embyAskPoster(docId) {
+  const row = [...(lastBaseRows || []), ...(lastRecentlyWatched || [])].find(r => String(r.showId) === String(docId));
+  if (row && row.posterUrl) return row.posterUrl;
+  const show = library && library.store ? library.store.view().get(String(docId)) : null;
+  const tmdb = show && show.ids && show.ids.tmdb;
+  if (!tmdb) return null;
+  if (!embyAskPosters.has(tmdb)) {
+    embyAskPosters.set(tmdb, null);
+    tmdbGet(`/tv/${tmdb}`).then(d => {
+      if (d && d.poster_path) { embyAskPosters.set(tmdb, TMDB_IMAGE_BASE + d.poster_path); paintEmbyAsk(true); }
+    }).catch(() => {});
+  }
+  return embyAskPosters.get(tmdb);
+}
+
+const EMBY_ASK_STATUS = { watching: "Watching", plantowatch: "Plan to Watch", hold: "On Hold", completed: "Completed", dropped: "Dropped" };
+
+function paintEmbyAsk(force) {
+  const q = openEmbyQuestions()[0] || null;
+  let el = document.getElementById("embyAskCard");
+  if (!q) { if (el) el.remove(); embyAskShown = null; return; }
+  const sig = JSON.stringify([q.seriesId, q.s, q.e, q.candidates]);
+  if (el && embyAskShown === sig && !force) return;
+  embyAskShown = sig;
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "embyAskCard";
+    el.className = "emby-ask";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", "Which show is this?");
+    document.body.appendChild(el);
+  }
+  const code = `S${String(q.s).padStart(2, "0")}E${String(q.e).padStart(2, "0")}`;
+  const name = `${q.title}${q.year ? ` (${q.year})` : ""}`;
+  const more = openEmbyQuestions().length - 1;
+  const cands = (q.candidates || []).filter(c => library && library.store && library.store.view().has(String(c.docId)));
+  el.innerHTML = `
+    <div class="ea-head"><span class="ea-kicker">Emby · Which show is this?</span>${more > 0 ? `<span class="ea-more">+${more} more</span>` : ""}</div>
+    <div class="ea-text">Emby reported <b>${esc(code)}</b> of a show it calls <b class="ea-name">${esc(name)}</b>. It's not in your list${q.s === 1 && q.e === 1 ? "" : ", and it's not the first episode"}.${cands.length ? " Is it one of these?" : ""}</div>
+    ${cands.map((c, i) => {
+      const poster = embyAskPoster(c.docId);
+      const sub = c.nextUp ? `In Ready to Watch · next up <b class="ea-same">${esc(code)} · same episode</b>` : `In your list · ${esc(EMBY_ASK_STATUS[c.status] || c.status || "")}`;
+      return `<button class="ea-cand${i === 0 && c.nextUp ? " best" : ""}" data-doc="${esc(c.docId)}">
+        <span class="ea-poster"${poster ? ` style="background-image:url('${esc(poster)}')"` : ""}></span>
+        <span class="ea-cand-body"><span class="ea-cand-title">${esc(c.title)}${c.year ? ` (${esc(c.year)})` : ""}</span><span class="ea-cand-sub">${sub}</span></span>
+        <span class="ea-pick">${i === 0 && c.nextUp ? "Yes, this one" : "This one"}</span>
+      </button>`;
+    }).join("")}
+    <div class="ea-foot">
+      <button class="ea-btn" data-kind="new">${cands.length ? "No, add" : "Add"} ${esc(q.title)} as new</button>
+      <button class="ea-btn quiet" data-kind="ignore">Not a show I follow – ignore</button>
+    </div>`;
+  el.querySelectorAll(".ea-cand").forEach(b => b.onclick = () => answerEmbyAsk(q, "show", b.dataset.doc));
+  el.querySelectorAll(".ea-btn").forEach(b => b.onclick = () => answerEmbyAsk(q, b.dataset.kind));
+  requestAnimationFrame(() => el.classList.add("show"));
+}
+
+async function answerEmbyAsk(q, kind, docId) {
+  const el = document.getElementById("embyAskCard");
+  if (el) el.querySelectorAll("button").forEach(b => { b.disabled = true; });
+  try {
+    const current = (await library.backend.getMeta("embyAnswers", { fromServer: true }).catch(() => null)) || {};
+    current[q.seriesId] = { kind, ...(kind === "show" ? { docId: String(docId) } : {}), title: q.title, at: new Date().toISOString() };
+    await library.backend.setMeta("embyAnswers", current);
+    embyAnswers = current;
+    const picked = kind === "show" && library.store.view().get(String(docId));
+    showToast(kind === "show" ? `Got it – ${picked ? picked.title : "that show"}. The bridge will mark it in a moment.`
+      : kind === "new" ? `Got it – ${q.title} will be added.` : `Got it – ${q.title} will be ignored.`);
+    paintEmbyAsk();
+  } catch (err) {
+    if (el) el.querySelectorAll("button").forEach(b => { b.disabled = false; });
+    reportWriteError(err);
+  }
 }
 
 // Premiere / finale / new-series alerts on the phone: inside the Android

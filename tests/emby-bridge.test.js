@@ -257,3 +257,121 @@ test("TheTVDB's id alone, TVMaze's name matching no show: added as before", asyn
   const r = await bridge.run();
   assert.deepEqual(r.created.length, 1);
 });
+
+// ---- asking which show it is ----
+// "The Chef" (2020) in the library, S03E01-04 watched; Emby pins the file
+// on "The French Chef" (1963), which has a season 3 too.
+LISTS[30] = [ep(3, 4, 304), ep(3, 5, 305), ep(3, 6, 306)];
+LISTS[63] = [ep(3, 5, 635), ep(3, 6, 636)];
+SERIES.fc = { Name: "The French Chef", ProductionYear: 1963, ProviderIds: { Tmdb: "63", Tvdb: "275195" } };
+SERIES.nw = { Name: "Something Else", ProductionYear: 2026, ProviderIds: { Tmdb: "77" } };
+LISTS[77] = [ep(2, 3, 773)];
+function theChef() {
+  const s = core.createShow({ ids: { tmdb: 30, imdb: "tt30" }, title: "The Chef", year: 2020, status: "watching", now: NOW - 100 * DAY });
+  s.watched = Object.fromEntries([1, 2, 3, 4].map(e => [`tvmaze:30${e}`, { s: 3, e, at: iso(NOW - DAY), keys: [`tvmaze:30${e}`] }]));
+  return s;
+}
+const playing = (id, sid, s, e, min) => [{ item: embyEp(id, sid, s, e, { ProviderIds: { Tvdb: "999" } }), positionTicks: min * TICKS_PER_MIN }];
+
+test("a series not in the library, seen mid-show: asked on the site as soon as it plays, nothing added", async () => {
+  const { bridge, backend, emby } = await setup({ 30: theChef() });
+  await bridge.run();
+  emby.state.sessions = playing("f5", "fc", 3, 5, 3);
+  const r = await bridge.run();
+  const q = backend.meta.get("embyAsk").questions.fc;
+  assert.equal(q.title, "The French Chef");
+  assert.deepEqual([q.s, q.e], [3, 5]);
+  assert.equal(q.candidates[0].docId, "30");
+  assert.equal(q.candidates[0].nextUp, true, "Ready to Watch: its next episode is this one");
+  assert.deepEqual(r.asked, ["The French Chef S03E05"]);
+  assert.equal(backend.docs.has("63"), false);
+  // Still playing: not asked again.
+  assert.deepEqual((await bridge.run()).asked, []);
+});
+
+test("asked, then watched to 90%: the episode waits in the question; the answer marks it on the picked show", async () => {
+  const { bridge, backend, emby } = await setup({ 30: theChef() });
+  await bridge.run();
+  emby.state.sessions = playing("f5", "fc", 3, 5, 41);
+  let r = await bridge.run();
+  assert.equal(r.added, 0);
+  assert.deepEqual(r.created, []);
+  assert.deepEqual(backend.meta.get("embyAsk").questions.fc.episodes.map(x => [x.s, x.e]), [[3, 5]]);
+  assert.equal(backend.docs.has("63"), false);
+  emby.state.sessions = [];
+  await backend.setMeta("embyAnswers", { fc: { kind: "show", docId: "30" } });
+  r = await bridge.run();
+  assert.equal(r.added, 1);
+  const rec = backend.docs.get("30").watched["tvmaze:305"];
+  assert.ok(rec, "S03E05 on The Chef");
+  assert.ok(!rec.keys.includes("tvdb:999"), "not the wrong show's episode id");
+  assert.deepEqual(backend.meta.get("embyAsk").questions, {});
+  assert.equal(backend.meta.get("embyMarked").episodes[0].title, "The Chef");
+  assert.equal(backend.docs.has("63"), false);
+  // Its next episode goes there too, without asking.
+  emby.state.sessions = playing("f6", "fc", 3, 6, 41);
+  r = await bridge.run();
+  assert.deepEqual(r.asked, []);
+  assert.ok(backend.docs.get("30").watched["tvmaze:306"]);
+});
+
+test("answered while still playing: the ribbon shows on the picked show, and 90% marks it there", async () => {
+  const { bridge, backend, emby } = await setup({ 30: theChef() });
+  await bridge.run();
+  emby.state.sessions = playing("f5", "fc", 3, 5, 5);
+  await bridge.run();
+  await backend.setMeta("embyAnswers", { fc: { kind: "show", docId: "30" } });
+  await bridge.run();
+  assert.equal(backend.meta.get("emby").playing[0].docId, "30");
+  emby.state.sessions = playing("f5", "fc", 3, 5, 41);
+  const r = await bridge.run();
+  assert.equal(r.added, 1);
+  assert.ok(backend.docs.get("30").watched["tvmaze:305"]);
+});
+
+test("answer 'new': added as before; answer 'ignore': nothing, now or later", async () => {
+  let { bridge, backend, emby } = await setup({ 30: theChef() });
+  await bridge.run();
+  emby.state.sessions = playing("f5", "fc", 3, 5, 41);
+  await bridge.run();
+  await backend.setMeta("embyAnswers", { fc: { kind: "new" } });
+  emby.state.sessions = [];
+  let r = await bridge.run();
+  assert.equal(r.created.length, 1, "added");
+  assert.ok(backend.docs.get("63").watched["tvmaze:635"]);
+
+  ({ bridge, backend, emby } = await setup({ 30: theChef() }));
+  await bridge.run();
+  emby.state.sessions = playing("f5", "fc", 3, 5, 41);
+  await bridge.run();
+  await backend.setMeta("embyAnswers", { fc: { kind: "ignore" } });
+  emby.state.sessions = [];
+  r = await bridge.run();
+  assert.equal(backend.docs.has("63"), false);
+  assert.deepEqual(backend.meta.get("embyAsk").questions, {});
+  emby.state.sessions = playing("f6", "fc", 3, 6, 41);
+  r = await bridge.run();
+  assert.deepEqual(r.asked, []);
+  assert.equal(backend.docs.has("63"), false);
+});
+
+test("not from the start, no like name: still asked, with no shows to offer", async () => {
+  const { bridge, backend, emby } = await setup({ 30: theChef() });
+  await bridge.run();
+  emby.state.sessions = playing("x", "nw", 2, 3, 41);
+  const r = await bridge.run();
+  assert.deepEqual(r.created, []);
+  assert.deepEqual(backend.meta.get("embyAsk").questions.nw.candidates, []);
+});
+
+test("a like name in the library makes even an S01E01 a question", async () => {
+  const lib = theChef();
+  const { bridge, backend, emby } = await setup({ 30: lib });
+  await bridge.run();
+  emby.state.sessions = playing("f1", "fc", 1, 1, 41);
+  const r = await bridge.run();
+  assert.deepEqual(r.created, []);
+  const q = backend.meta.get("embyAsk").questions.fc;
+  assert.equal(q.candidates[0].docId, "30");
+  assert.equal(q.candidates[0].nextUp, false);
+});

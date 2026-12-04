@@ -240,6 +240,14 @@
       { docId: "103", tmdb: 103, s: 1, e: 6, pos: 12 * 60, len: 45 * 60, paused: true }],
     resume: [{ docId: "108", tmdb: 108, s: 1, e: 1, pos: 5 * 60, len: 45 * 60 }],
   } : null;
+  // ?scenario=embyask: the bridge asking which show an Emby series is - Alpha
+  // (its next episode is this one) and Charlie offered.
+  const embyAskMeta = window.__SCENARIO === "embyask" ? {
+    updatedAt: new Date(BASE).toISOString(),
+    questions: { fc: { seriesId: "fc", title: "The French Chef", year: 1963, s: 2, e: 2, askedAt: new Date(BASE).toISOString(), episodes: [],
+      candidates: [{ docId: "101", title: "Alpha", year: 2024, status: "watching", nextUp: true },
+        { docId: "103", title: "Charlie", year: 2024, status: "watching", nextUp: false }] } },
+  } : null;
   // The air times the computer's bridge keeps in the account (meta
   // "airTimes"), from each episode's `sharedTime`.
   const sharedShows = {};
@@ -251,7 +259,7 @@
     return backend;
   };
   window.__fakeFirebaseCreate = () => Object.assign(withSharedTimes(LibraryStore.memoryBackend(window.__libraryDocs)), {
-    watchMeta(name, cb) { setTimeout(() => cb(name === "emby" ? embyMeta : null), 0); return () => {}; },
+    watchMeta(name, cb) { setTimeout(() => cb(name === "emby" ? embyMeta : name === "embyAsk" ? embyAskMeta : null), 0); return () => {}; },
     ready: async () => {},
     currentUser: () => (signedIn ? user : null),
     signIn: async () => { signedIn = true; return user; },
