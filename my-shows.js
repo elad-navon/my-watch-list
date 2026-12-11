@@ -574,8 +574,8 @@ async function msBuildDetail(docId, show, token) {
   const pagePick = (detail && tmdb != null && getImageOverrides()[tmdb]) || {};
   const poster = msImgUrl(pagePick.pagePosterPath, "w342") || images.posterUrl || row.poster || null;
   const savedBackdrop = detail && poster && !pagePick.pageBannerPath ? msSavedBackdrop(tmdb, poster) : null;
-  const backdrop = msImgUrl(pagePick.pageBannerPath, "w1280")
-    || (savedBackdrop && savedBackdrop.path ? msImgUrl(savedBackdrop.path, "w1280") : msBackdropFor(detail)) || images.bannerUrl || null;
+  const backdrop = msImgUrl(pagePick.pageBannerPath, MS_BD_SIZE)
+    || (savedBackdrop && savedBackdrop.path ? msImgUrl(savedBackdrop.path, MS_BD_SIZE) : msBackdropFor(detail)) || images.bannerUrl || null;
   // A phone shows one big picture in place of the backdrop and the poster:
   // the one picked for it there, else a poster picked for this page, else
   // key art (msTallArtFor), else the poster itself, bigger.
@@ -679,6 +679,7 @@ async function msBuildDetail(docId, show, token) {
           ${detail && detail.overview ? `<p class="ms-overview">${esc(detail.overview)}</p>` : ""}
           ${links ? `<div class="ms-links">${links}</div>` : ""}
           ${specRows.length ? `<dl class="ms-spec">${specRows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
+          ${statRows.length ? `<dl class="ms-spec ms-you">${statRows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
         </div>
         <aside class="ms-mine">
           <div class="ms-mine-status"><span class="ms-pill"><i></i>${esc(tab.label)}</span><span class="ms-mine-sub">${statusSub}</span></div>
@@ -878,6 +879,9 @@ function msFitHero() {
 }
 window.addEventListener("resize", () => { if (document.getElementById("msDetail")) msFitHero(); });
 
+// The size the page's backdrop loads at: the full picture, as it spans a
+// whole desktop screen (w1280 came out soft, stretched past its width).
+const MS_BD_SIZE = "original";
 // The page's backdrop: a picture from the show, not its poster again.
 // TMDB's main backdrop is mostly the poster's key art laid wide, so a
 // picture with no text on it (no language - a scene from the show) comes
@@ -886,7 +890,7 @@ window.addEventListener("resize", () => { if (document.getElementById("msDetail"
 // with the show's details (no extra request).
 function msBackdropFor(detail) {
   const path = msBackdropCandidates(detail)[0] || (detail && detail.backdrop_path) || null;
-  return path ? msImgUrl(path, "w1280") : null;
+  return path ? msImgUrl(path, MS_BD_SIZE) : null;
 }
 // On a phone the hero is narrow and tall, and a wide backdrop cut to it
 // is a sliver of mostly empty background - so a tall picture instead: a
@@ -1049,7 +1053,7 @@ function msPickTall(pane, pickRow, detail) {
 // The page's own background (mode "banner"), chosen in the home page's
 // image picker and kept for this show's page only.
 function msPickImage(pane, mode, pickRow) {
-  const base = "https://image.tmdb.org/t/p/w1280";
+  const base = `https://image.tmdb.org/t/p/${MS_BD_SIZE}`;
   openImagePickerFor(pickRow, mode, entry => {
     const path = entry.index != null ? pickRow.backdropPaths[entry.index] : entry.url;
     if (!path) return;
@@ -1062,7 +1066,7 @@ async function msUpgradeBackdrop(pane, token, detail, tmdbId, posterUrl, shownUr
   let path;
   try { path = await msPickBackdrop(detail, posterUrl); } catch (e) { return; }
   msSaveBackdrop(tmdbId, posterUrl, path);
-  const url = path ? msImgUrl(path, "w1280") : null;
+  const url = path ? msImgUrl(path, MS_BD_SIZE) : null;
   if (!url || url === shownUrl || token !== msDetailToken) return;
   try { await msLoadImage(url); } catch (e) { return; }
   const el = pane.querySelector(".ms-backdrop");

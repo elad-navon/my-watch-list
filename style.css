@@ -2932,61 +2932,73 @@
     .ms-hero-in, .ms-d-body, .ms-detail > .ms-d-top { padding-left: 28px; padding-right: 28px; }
   }
   /* The desktop's top of a show's page, laid out like a magazine cover:
-     the picture across the top on its own (no veil over it, no poster), the
-     show's name huge across its bottom edge (msFitHero sizes it: one line,
-     --ms-title-size), drawn in "difference" so it reads on the picture and
-     on the dark alike; under it the story as a lead paragraph, a fact sheet
-     (.ms-spec) and the count of episodes watched. The phone's own layout
-     (below) is apart. */
+     the picture at the top on its own (no veil, no poster) in its own
+     shape, 16:9 - as tall as the screen allows, and on a screen wider than
+     that, in the middle with its sides fading into the dark (never cut to
+     a thin strip). The show's name huge across its bottom edge (msFitHero
+     sizes it: one line, --ms-title-size), drawn in "difference" so it
+     reads on the picture and on the dark alike. Under it the ratings, the
+     story beside the count of episodes watched, then two ruled strips the
+     page's width: the show's facts and your dates (.ms-spec, .ms-you).
+     The phone's own layout (below) is apart. */
   @media (min-width: 721px) {
-    .ms-hero { isolation: isolate; --ms-band: clamp(300px, 33vw, 500px); }
+    .ms-hero { isolation: isolate; --ms-band: clamp(300px, min(56.25vw, 100vh - 260px), 860px); }
     /* No picture (yet): no tall empty band. */
     .ms-hero:has(> .ms-backdrop:not([style])) { --ms-band: 150px; }
-    .ms-backdrop { bottom: auto; height: var(--ms-band); background-position: center 30%; }
-    .ms-backdrop::after { background: linear-gradient(180deg, rgba(5, 7, 10, 0.5) 0%, rgba(5, 7, 10, 0) 20%); }
-    .ms-d-poster, .ms-facts, .ms-genres, .ms-links, .ms-ringrow { display: none; }
-    .ms-hero-in {
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(260px, 0.9fr);
-      grid-template-areas: "title title scores" "over spec mine";
-      gap: 30px 48px; padding-top: calc(var(--ms-band) - var(--ms-title-size, 120px) * 0.42); padding-bottom: 40px;
+    .ms-backdrop {
+      right: auto; bottom: auto; left: 50%; transform: translateX(-50%);
+      width: min(100%, var(--ms-band) * 16 / 9); height: var(--ms-band); background-position: center;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(180deg, #000 82%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(180deg, #000 82%, transparent 100%);
+      mask-composite: intersect;
     }
-    /* No story: the fact sheet takes its place. */
-    .ms-hero-in:not(:has(.ms-overview)) { grid-template-areas: "title title scores" "spec spec mine"; }
+    .ms-backdrop::after { background: linear-gradient(180deg, rgba(5, 7, 10, 0.5) 0%, rgba(5, 7, 10, 0) 18%); }
+    .ms-d-poster, .ms-facts, .ms-genres, .ms-links, .ms-ringrow, .ms-mine > .ms-stats { display: none; }
+    .ms-hero-in {
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+      grid-template-areas: "title title" "scores mine" "over mine" "spec spec" "you you";
+      grid-template-rows: auto auto 1fr; gap: 24px 56px; align-items: start;
+      padding-top: calc(var(--ms-band) - var(--ms-title-size, 120px) * 0.42); padding-bottom: 40px;
+    }
     .ms-hero-in > .ms-d-top { position: absolute; top: 18px; left: max(40px, calc((100% - 1440px) / 2)); right: max(40px, calc((100% - 1440px) / 2)); justify-content: space-between; }
     .ms-d-top .ms-back { background: rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
     .ms-d-info { display: contents; }
     .ms-d-title {
-      grid-area: title; align-self: end; font-size: var(--ms-title-size, 120px); line-height: 0.82; letter-spacing: 0;
+      grid-area: title; font-size: var(--ms-title-size, 120px); line-height: 0.82; letter-spacing: 0;
       white-space: nowrap; text-wrap: nowrap; color: #fff; mix-blend-mode: difference;
     }
     .ms-d-title.ms-title-wrap { white-space: normal; text-wrap: balance; }
-    .ms-scores { grid-area: scores; align-self: end; justify-content: flex-end; gap: 10px 24px; }
+    .ms-scores { grid-area: scores; gap: 10px 30px; }
     .ms-score { background: none; border: 0; padding: 0; gap: 8px; }
     .ms-score-logo { min-width: 0; height: 20px; font-size: 0.66rem; }
     .ms-score b { font-size: 2.1rem; }
     .ms-overview::first-letter { float: left; font-weight: 600; font-size: 4.2em; line-height: 0.8; padding: 0.06em 0.1em 0 0; color: #fbbf24; }
-    .ms-overview { grid-area: over; max-width: none; font-family: "Fraunces", Georgia, serif; font-size: 1.14rem; line-height: 1.6; color: #dfe6ee; }
-    .ms-spec { grid-area: spec; display: grid; margin: 0; font-size: 0.92rem; }
-    .ms-spec > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 22px; padding: 8px 0; border-top: 1px solid var(--border); }
-    .ms-spec > div:last-child { border-bottom: 1px solid var(--border); }
-    .ms-spec dt { flex: none; color: var(--muted); }
-    .ms-spec dd { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 12px; font-weight: 600; text-align: right; }
+    .ms-overview { grid-area: over; max-width: 78ch; font-family: "Fraunces", Georgia, serif; font-size: 1.14rem; line-height: 1.6; color: #dfe6ee; }
+    /* The two strips: a label over each value, in the same six columns so
+       their dividers line up. */
+    .ms-spec { grid-area: spec; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .ms-you { grid-area: you; margin-top: -24px; border-top: 0; }
+    .ms-spec > div { display: grid; align-content: start; gap: 5px; padding: 12px 16px; border-left: 1px solid var(--border); min-width: 0; }
+    .ms-spec > div:first-child { border-left: 0; padding-left: 0; }
+    .ms-spec dt { color: var(--muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+    .ms-spec dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
     .ms-spec .ms-net img { height: 16px; }
     .ms-spec .ms-link { background: none; border: 0; padding: 0; font-size: inherit; }
     .ms-spec .ms-link:hover { color: #fde68a; }
-    .ms-mine { grid-area: mine; gap: 10px; padding: 0; background: none; border: 0; box-shadow: none; }
+    .ms-mine { grid-area: mine; gap: 12px; padding: 0; background: none; border: 0; box-shadow: none; }
     .ms-pill { background: none; color: var(--ms-c); padding: 0; letter-spacing: 0.12em; }
     .ms-pill i { background: var(--ms-c); }
     .ms-tally { font-family: "Barlow Condensed", "Segoe UI", Arial, sans-serif; font-weight: 700; font-size: 5.4rem; line-height: 0.85; font-variant-numeric: tabular-nums; }
     .ms-tally span { color: #5b6b7d; }
     .ms-tally-sub { margin-top: -4px; color: var(--muted); font-size: 0.88rem; }
-    .ms-mine > .ms-stats { gap: 0; margin-top: 6px; }
-    .ms-mine .ms-stats div { justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--border); }
-    .ms-mine .ms-fill { display: none; }
   }
   @media (min-width: 721px) and (max-width: 1100px) {
-    .ms-hero-in, .ms-hero-in:not(:has(.ms-overview)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "title title" "scores scores" "over over" "spec mine"; }
-    .ms-scores { justify-content: flex-start; }
+    .ms-hero-in { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 22px 32px; }
+    .ms-you { margin-top: -22px; }
+    .ms-spec { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ms-spec > div:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
+    .ms-spec > div:nth-child(n + 4) { border-top: 1px solid var(--border); }
   }
   @media (min-width: 721px) and (max-width: 980px) {
     .ms-hero-in > .ms-d-top { left: 28px; right: 28px; }
