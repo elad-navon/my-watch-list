@@ -1531,6 +1531,53 @@
   .wt-meta { color: var(--muted); font-size: 0.95rem; }
   @media (prefers-reduced-motion: reduce) { .wt-segs i.now { animation: none; } }
 
+  /* "Which show is this?" from Emby (paintEmbyAsk): top right, like the
+     Watched message, but it stays until it's answered. */
+  .emby-ask {
+    position: fixed; top: 20px; right: 20px; z-index: 205;
+    display: flex; flex-direction: column; gap: 14px; width: min(585px, calc(100vw - 40px)); box-sizing: border-box;
+    max-height: calc(100vh - 40px); overflow-y: auto;
+    background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 18px; padding: 20px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6); line-height: 1.4;
+    opacity: 0; transform: translateY(-16px); transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .emby-ask.show { opacity: 1; transform: translateY(0); }
+  .ea-head { display: flex; align-items: center; gap: 10px; }
+  .ea-kicker { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+  .ea-more { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
+  .ea-text { font-size: 1.05rem; }
+  .ea-name { color: var(--gold); }
+  .ea-cand {
+    display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 14px; align-items: center;
+    width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+    background: var(--card-hover); border: 1px solid var(--border); border-radius: 12px; padding: 8px 14px 8px 8px;
+  }
+  .ea-cand:hover { border-color: var(--gold); }
+  .ea-cand.best { border: 2px solid var(--gold); }
+  .ea-poster { width: 60px; aspect-ratio: 2 / 3; border-radius: 8px; background: #3a4a5c center / cover no-repeat; }
+  .ea-cand-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .ea-cand-title { font-family: 'Fraunces', Georgia, serif; font-size: 1.3rem; font-weight: 800; }
+  .ea-cand.best .ea-cand-title { color: var(--gold); }
+  .ea-cand-sub { font-size: 0.88rem; color: var(--muted); }
+  .ea-same { color: #4fc28a; }
+  .ea-pick { font-size: 0.92rem; font-weight: 700; border: 1px solid var(--muted); border-radius: 8px; padding: 9px 14px; white-space: nowrap; }
+  .ea-cand.best .ea-pick { background: var(--gold); border-color: var(--gold); color: #14100a; }
+  .ea-foot { display: flex; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--divider); padding-top: 14px; }
+  .ea-btn {
+    font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; min-height: 44px;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 16px;
+  }
+  .ea-btn:hover { border-color: var(--muted); }
+  .ea-btn.quiet { color: var(--muted); }
+  .emby-ask button:disabled { opacity: 0.55; cursor: default; }
+  /* A phone: a sheet along the bottom. */
+  @media (pointer: coarse) and (max-width: 700px) {
+    .emby-ask { top: auto; bottom: 0; right: 0; left: 0; width: 100%; border-radius: 22px 22px 0 0; transform: translateY(24px); max-height: 85vh; }
+    .ea-cand { grid-template-columns: 52px minmax(0, 1fr); }
+    .ea-pick { display: none; }
+    .ea-foot { flex-direction: column; }
+  }
+
   /* Library mode only: the topbar's save state ("Saving...", "Offline - 2
      waiting", ...) - hidden while everything is saved. */
   .save-status {

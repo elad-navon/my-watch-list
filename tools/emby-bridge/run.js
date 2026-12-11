@@ -377,6 +377,8 @@ async function main() {
       const r = await bridge.run();
       if (r.started) log("Started: episodes played from now on will be marked.");
       for (const m of r.marked || []) log(`Marked: ${m}`);
+      for (const a of r.asked || []) log(`Asked on the site which show this is: ${a}`);
+      for (const a of r.answered || []) log(`Your answer: ${a}`);
       if (r.created.length) log(`Added as Watching: ${r.created.join(", ")}`);
       if (r.moved.length) log(`Moved to Watching: ${r.moved.join(", ")}`);
       if (r.unplaced.length) log(`Kept by number (not in the episode list): ${r.unplaced.join(", ")}`);

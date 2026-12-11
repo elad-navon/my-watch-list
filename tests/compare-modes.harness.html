@@ -509,6 +509,30 @@ async function runNowWatching() {
   return results;
 }
 
+// ?scenario=embyask: the bridge's "which show is this?" (meta "embyAsk",
+// faked) - a card in the top corner offering the library shows, the one
+// whose next episode is this first; picking one writes the answer to meta
+// "embyAnswers" and the card goes.
+async function runEmbyAsk() {
+  const { w } = await loadMode("library", false, "embyask");
+  const results = [];
+  const check = (name, ok, detail) => results.push({ name, ok: !!ok, detail: detail === undefined ? null : detail });
+  const doc = w.document;
+  await waitFor(() => doc.querySelector("#embyAskCard .ea-cand"));
+  const cands = [...doc.querySelectorAll("#embyAskCard .ea-cand")];
+  check("the card shows Emby's name and the episode", /S02E02/.test(doc.querySelector("#embyAskCard .ea-text").textContent) && /The French Chef \(1963\)/.test(doc.querySelector("#embyAskCard .ea-text").textContent),
+    doc.querySelector("#embyAskCard .ea-text").textContent);
+  check("two shows offered, the next-up one first and marked", cands.length === 2 && cands[0].classList.contains("best") && /Alpha/.test(cands[0].textContent) && /same episode/.test(cands[0].textContent),
+    cands.map(c => c.textContent.replace(/\s+/g, " ").trim()));
+  check("add-as-new and ignore buttons", doc.querySelectorAll("#embyAskCard .ea-btn").length === 2);
+  cands[0].click();
+  await waitFor(() => !doc.querySelector("#embyAskCard"));
+  const answers = await w.eval("library").backend.getMeta("embyAnswers");
+  check("the answer is saved for the bridge", answers && answers.fc && answers.fc.kind === "show" && answers.fc.docId === "101", answers);
+  check("the card is gone", !doc.querySelector("#embyAskCard"));
+  return results;
+}
+
 // ?scenario=order: a new episode moves a show to the front of My List only
 // when the show wasn't already waiting there.
 async function runOrder() {
@@ -769,6 +793,12 @@ async function runMyShows() {
     }
     if (params.get("scenario") === "nowwatching" && !params.get("show")) {
       const results = await runNowWatching();
+      out.dataset.done = "1";
+      out.textContent = JSON.stringify({ writes: results }, null, 1);
+      return;
+    }
+    if (params.get("scenario") === "embyask") {
+      const results = await runEmbyAsk();
       out.dataset.done = "1";
       out.textContent = JSON.stringify({ writes: results }, null, 1);
       return;

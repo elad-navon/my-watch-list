@@ -262,9 +262,18 @@ does the following:
   it has played (`threshold` in its config). Episodes Emby itself marked
   played are taken too, with their real time. When it marks an episode:
   - Plan to Watch and On Hold move to Watching;
-  - a series not in the library is added as Watching;
+  - a series not in the library is added as Watching, but only when it
+    starts at S01E01 and no library show has a like name;
   - nothing is recorded twice;
   - the episode's record says so (`by: "emby"`).
+- **Asks which show it is** when a series that isn't in the library starts
+  playing mid-show, or has a name like a library show's (Emby can pin a file
+  on the wrong show: "The Chef" taken for "The French Chef", 1963). The site
+  shows a card in the top corner (`meta/embyAsk`) offering the library shows
+  it may be - a Ready to Watch show whose next episode is this one first -
+  or to add it as new, or ignore it. The watched episodes wait for the
+  answer (`meta/embyAnswers`), which is kept: the series' later episodes go
+  the same way without asking.
 - **Matches Emby's series to the library** by their ids. A series Emby knows
   only by TheTVDB's id (an Israeli show under a transliterated name) is
   matched by TVMaze's name and premiere year for that id, so it isn't added
