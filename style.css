@@ -2991,7 +2991,7 @@
     .ms-backdrop::after { background: linear-gradient(180deg, rgba(5, 7, 10, 0.5) 0%, rgba(5, 7, 10, 0) 18%); }
     .ms-d-poster, .ms-facts, .ms-genres, .ms-links, .ms-ringrow, .ms-mine > .ms-stats { display: none; }
     .ms-hero-in { gap: 22px 0; padding-bottom: 40px; }
-    .ms-hero-in > .ms-d-top { position: absolute; top: 18px; left: 32px; right: 32px; justify-content: space-between; }
+    .ms-hero-in > .ms-d-top { position: absolute; top: 18px; left: 32px; right: 32px; }
     .ms-d-top .ms-back { background: rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
     .ms-d-info { display: contents; }
     .ms-d-title {
