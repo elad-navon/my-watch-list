@@ -186,6 +186,29 @@ test("TheTVDB: the kept token is used; on a 401 one fresh login and a retry; Eng
   assert.equal(out.banner[0].thumb, "https://tvdb/b1_t.jpg");
 });
 
+test("TheTVDB's second shelf: season posters by score, episode frames newest season first, no specials; capped and kept", async () => {
+  const store = persisted();
+  let calls = 0;
+  const src = imageSources({
+    store,
+    tokens: { v: { key: "t", token: "tok", at: 900 } },
+    fetch: async url => {
+      calls++;
+      if (url.includes("artworks?type=7")) return json({ data: { artworks: [
+        { image: "https://tvdb/s1.jpg", language: "eng", score: 1 }, { image: "https://tvdb/s2.jpg", language: "heb", score: 5 }, { image: "https://tvdb/s3.jpg", language: "fra", score: 9 }] } });
+      return json({ data: { episodes: [
+        { seasonNumber: 1, number: 2, image: "https://tvdb/e12.jpg" }, { seasonNumber: 2, number: 1, image: "https://tvdb/e21.jpg" },
+        { seasonNumber: 0, number: 1, image: "https://tvdb/e01.jpg" }, { seasonNumber: 1, number: 1, image: null }, { seasonNumber: 1, number: 1, image: "https://tvdb/e11.jpg" }] } });
+    },
+  });
+  const out = await src.tvdbMore(77, 2);
+  assert.deepEqual(out.poster.map(p => /s\d/.exec(decodeURIComponent(p.url))[0]), ["s2", "s1"], "French left out");
+  assert.deepEqual(out.banner.map(p => /e\d\d/.exec(decodeURIComponent(p.url))[0]), ["e21", "e11"], "capped at 2");
+  assert.ok(out.banner.every(b => b.group === "episode") && out.poster.every(p => p.group === "season"));
+  await src.tvdbMore(77, 2);
+  assert.equal(calls, 2, "kept: no second round of requests");
+});
+
 test("Metahub: only for a real IMDb id", () => {
   assert.equal(metahubImages("tt42").poster.length, 1);
   assert.deepEqual(metahubImages("nonsense"), { poster: [], banner: [] });

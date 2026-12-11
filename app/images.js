@@ -690,6 +690,17 @@ const TVDB_API = "https://api4.thetvdb.com/v4"; // also for the air-date check (
 // arrives, so the picker fills in as they come. Fanart.tv and TheTVDB need
 // the show's TheTVDB id: TMDB's (already cached) when it has one, so they
 // needn't wait for TVMaze, else TVMaze's.
+// The show's TheTVDB id as the library keeps it: TMDB lacks it for some
+// shows (Israeli ones, often) and TVMaze may not know them either, which
+// left those shows with no TheTVDB or Fanart.tv pictures at all.
+function libraryTvdbId(tmdbId) {
+  if (!tmdbId || typeof library === "undefined" || !library || !library.store) return null;
+  for (const [, s] of library.store.view()) {
+    if (s && s.ids && String(s.ids.tmdb) === String(tmdbId)) return s.ids.tvdb || null;
+  }
+  return null;
+}
+
 async function fetchExtraImages(imdbId, tmdbId, onUpdate = () => {}) {
   const empty = { poster: [], banner: [] };
   const parts = { fanart: empty, tvdb: empty, keyless: empty, metahub: empty };
@@ -710,7 +721,7 @@ async function fetchExtraImages(imdbId, tmdbId, onUpdate = () => {}) {
   if (tmdbId && sharedCache) {
     try { detail = await sharedCache.getShow(tmdbId); } catch (e) { /* TMDB unreachable: IMDb id alone */ }
   }
-  const tmdbTvdbId = (detail && detail.external_ids && detail.external_ids.tvdb_id) || null;
+  const tmdbTvdbId = (detail && detail.external_ids && detail.external_ids.tvdb_id) || libraryTvdbId(tmdbId);
   const keylessLoad = fetchKeylessImages({
     imdb: imdbId || null, tvdb: tmdbTvdbId,
     name: detail ? detail.original_name || detail.name : null, year: detail && detail.first_air_date ? detail.first_air_date.slice(0, 4) : null,
@@ -726,6 +737,43 @@ async function fetchExtraImages(imdbId, tmdbId, onUpdate = () => {}) {
   })();
   await Promise.all([keylessLoad, keyed]);
   return result();
+}
+
+// The second shelf, for a show with few pictures (PICKER_FEW): season
+// posters and frames from the episodes - TMDB's (its season details, the
+// same ones the show's page reads, so mostly kept already) and TheTVDB's.
+// Each entry carries `group` ("season" / "episode"), which the picker shows
+// under a heading of its own after the show's real artwork. `base`: the
+// TMDB size of the picture once picked (the show's page uses bigger ones).
+const PICKER_FEW = 20;
+const PICKER_MORE_CAP = 60;
+const PICKER_MORE_SEASONS = 15;
+async function fetchMoreImages(imdbId, tmdbId, mode, base) {
+  const out = [];
+  let detail = null;
+  if (tmdbId && sharedCache) {
+    try { detail = await sharedCache.getShow(tmdbId); } catch (e) { /* TMDB unreachable */ }
+  }
+  const seasons = ((detail && detail.seasons) || []).filter(s => s.season_number > 0)
+    .sort((a, b) => b.season_number - a.season_number).slice(0, PICKER_MORE_SEASONS);
+  const tvdbId = (detail && detail.external_ids && detail.external_ids.tvdb_id) || libraryTvdbId(tmdbId)
+    || (imdbId || tmdbId ? (await fetchKeylessImages({ imdb: imdbId || null }).catch(() => ({}))).tvdbId : null);
+  const tvdbLoad = tvdbId ? imageSources.tvdbMore(tvdbId, PICKER_MORE_CAP).catch(() => ({ poster: [], banner: [] })) : null;
+  if (mode === "poster") {
+    for (const s of seasons) {
+      if (s.poster_path) out.push({ url: (base || TMDB_IMAGE_BASE) + s.poster_path, thumb: TMDB_PICKER_THUMB_POSTER + s.poster_path, src: "TMDB", group: "season" });
+    }
+  } else {
+    // Newest season first; one request per season, kept like the page's own.
+    const lists = await Promise.all(seasons.map(s => sharedCache.getSeason(tmdbId, s.season_number).catch(() => null)));
+    for (const season of lists) {
+      for (const ep of (season && season.episodes) || []) {
+        if (ep.still_path && out.length < PICKER_MORE_CAP) out.push({ url: (base || TMDB_BACKDROP_BASE) + ep.still_path, thumb: TMDB_PICKER_THUMB_BACKDROP + ep.still_path, src: "TMDB", group: "episode" });
+      }
+    }
+  }
+  if (tvdbLoad) out.push(...((await tvdbLoad)[mode] || []));
+  return out;
 }
 
 // Applies a pick that isn't one of TMDB's numbered candidates: same effect as
@@ -814,16 +862,23 @@ function openImagePickerFor(row, mode, onDone, base) {
 
   const grid = document.getElementById("imagePickerGrid");
   const countEl = document.getElementById("imagePickerCount");
-  const all = () => tmdbEntries.concat(extras);
+  let more = []; // the second shelf (fetchMoreImages), for a show with few pictures
+  const all = () => {
+    const main = tmdbEntries.concat(extras);
+    const seen = new Set(main.map(e => e.url));
+    return main.concat(more.filter(e => !seen.has(e.url) && seen.add(e.url)));
+  };
   function renderCount() {
     const more = extrasState === "loading" ? " · loading more…"
-      : extras.length ? ` · ${extras.length} more from other sources` : "";
+      : all().length > tmdbEntries.length ? ` · ${all().length - tmdbEntries.length} more from other sources` : "";
     countEl.textContent = `${tmdbEntries.length} ${noun}s${more}`;
   }
   function renderGrid() {
     const scroll = grid.scrollTop;
     const current = pendingUrl;
-    grid.innerHTML = all().map((e, i) => `
+    const headings = { season: "Season posters", episode: "From the episodes" };
+    grid.innerHTML = all().map((e, i, list) => `${e.group && (i === 0 || list[i - 1].group !== e.group)
+      ? `<div class="picker-group">${headings[e.group] || ""}</div>` : ""}
       <button class="picker-th${e.url === current ? " cur" : ""}" data-i="${i}" aria-label="${noun} ${i + 1}">
         <img loading="lazy" alt="" src="${esc(e.thumb)}"${onError("removePickerTile")}>
         ${e.url === current ? `<span class="picker-tag">${e.url === originalUrl ? "Current" : "Selected"}</span>` : ""}
@@ -848,6 +903,7 @@ function openImagePickerFor(row, mode, onDone, base) {
       preview.onerror = () => {
         if (pendingEntry !== entry) return;
         extras = extras.filter(x => x !== entry);
+        more = more.filter(x => x !== entry);
         pendingEntry = null;
         pendingUrl = originalUrl;
         preview.onerror = null;
@@ -870,8 +926,26 @@ function openImagePickerFor(row, mode, onDone, base) {
       if (credit) credit.hidden = !extras.some(e => e.src === "TheTVDB");
       renderGrid();
     };
+    // Few pictures once they're all in: season posters and episode frames
+    // join at the end, under headings of their own.
+    const thin = () => {
+      if (!overlay.isConnected || all().length >= PICKER_FEW) return;
+      extrasState = "loading";
+      renderCount();
+      fetchMoreImages(row.imdbId, row.tmdbId, mode, base)
+        .catch(() => [])
+        .then(found => {
+          if (!overlay.isConnected) return;
+          more = found;
+          extrasState = "done";
+          const credit = document.getElementById("imagePickerCredit");
+          if (credit && more.some(e => e.src === "TheTVDB")) credit.hidden = false;
+          renderGrid();
+        });
+    };
     fetchExtraImages(row.imdbId, row.tmdbId, found => show(found, false))
-      .then(found => show(found, true), () => show({ poster: extras, banner: extras }, true));
+      .then(found => show(found, true), () => show({ poster: extras, banner: extras }, true))
+      .then(thin);
   }
 
   document.getElementById("imagePickerCloseBtn").onclick = closeImagePicker;
