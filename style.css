@@ -2978,8 +2978,8 @@
   /* The desktop's show page uses the screen's whole width, as the home
      page does. Its top, laid out like a magazine cover: the picture on its
      own (no veil, no poster) in its own shape, 16:9; the show's name huge
-     (msFitHero sizes it: one line, --ms-title-size), in metallic letters
-     of a colour from the picture (msPaintTitle); the ratings, the
+     (msFitHero sizes it: one line, --ms-title-size), in metallic gold
+     letters; the ratings, the
      story and the count of episodes watched; then two ruled strips across
      the page: the show's facts and your dates (.ms-spec, .ms-you). On a
      wide screen the picture keeps to the right, the text beside it on the
@@ -2997,9 +2997,8 @@
     .ms-d-title {
       grid-area: title; font-size: var(--ms-title-size, 120px); line-height: 0.82; letter-spacing: 0;
       white-space: nowrap; text-wrap: nowrap; color: #fbbf24;
-      /* Metallic letters, light to dark, in the picture's colour
-         (msPaintTitle); the site's gold until it's found, or without one. */
-      background: linear-gradient(180deg, var(--ms-t1, #fff6d5) 0%, var(--ms-t2, #fcd34d) 38%, var(--ms-t3, #d99a1e) 62%, var(--ms-t4, #8a5a12) 100%);
+      /* Metallic gold letters, light at the top to dark at the bottom. */
+      background: linear-gradient(180deg, #fff6d5 0%, #fcd34d 38%, #d99a1e 62%, #8a5a12 100%);
       -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
     }
     .ms-d-title.ms-title-wrap { white-space: normal; text-wrap: balance; }
