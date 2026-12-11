@@ -304,6 +304,48 @@
       return out;
     }
 
+    // TheTVDB's second shelf, for a show with few pictures: season posters
+    // (artwork type 7) and the episodes' own pictures (frames from the
+    // episode, 16:9 - usable as banners). Two more requests, so the picker
+    // asks only when the usual sources came back thin. At most `cap` of each.
+    async function tvdbMore(tvdbId, cap = 60) {
+      const out = { poster: [], banner: [] };
+      const key = tvdbKey();
+      if (!key || !tvdbId || rejected.tvdb) return out;
+      const cacheKey = `tvdbmore:${tvdbId}`;
+      const cached = await persisted.read(cacheKey, IMAGES_TTL_MS);
+      if (cached !== undefined) return cached;
+      try {
+        let token = await tvdbToken(key, false);
+        if (!token) return out;
+        const get = async url => {
+          let res = await fetchWithTimeout(`${TVDB_API}${url}`, { headers: { Authorization: `Bearer ${token}` } });
+          if (res.status === 401 && (token = await tvdbToken(key, true))) {
+            res = await fetchWithTimeout(`${TVDB_API}${url}`, { headers: { Authorization: `Bearer ${token}` } });
+          }
+          if (res.status === 404) return {};
+          if (!res.ok) throw new Error(`TheTVDB ${res.status}`);
+          return (await res.json()).data || {};
+        };
+        const [art, eps] = await Promise.all([get(`/series/${tvdbId}/artworks?type=7`), get(`/series/${tvdbId}/episodes/default?page=0`)]);
+        const fit = x => x && x.image && (!x.language || x.language === "eng" || x.language === "heb");
+        const byScore = (a, b) => (Number(b.score) || 0) - (Number(a.score) || 0);
+        for (const img of (art.artworks || []).filter(fit).sort(byScore).slice(0, cap)) {
+          out.poster.push({ url: resizedImage(img.image, 342), thumb: img.thumbnail || resizedImage(img.image, 200), src: "TheTVDB", group: "season" });
+        }
+        // Newest seasons first: their pictures are the show as it is now.
+        const shots = (eps.episodes || []).filter(e => e && e.image && e.seasonNumber > 0)
+          .sort((a, b) => b.seasonNumber - a.seasonNumber || a.number - b.number);
+        for (const e of shots.slice(0, cap)) {
+          out.banner.push({ url: resizedImage(e.image, 780), thumb: resizedImage(e.image, 300), src: "TheTVDB", group: "episode" });
+        }
+        persisted.write(cacheKey, out);
+      } catch (e) {
+        // offline / blocked: none this time
+      }
+      return out;
+    }
+
     // findArt(detail): a picture for a show TMDB has none of, from TMDB's
     // details of it (external_ids, names, premiere): { banner, poster }, each
     // the first that Fanart.tv, then TheTVDB, then TVMaze has, or null.
@@ -324,7 +366,7 @@
     }
 
     return {
-      keyless, fanart, tvdb, tvdbToken, findArt,
+      keyless, fanart, tvdb, tvdbMore, tvdbToken, findArt,
       rejected: name => !!rejected[name],
       // A new key in Settings: try again.
       resetRejected: () => { rejected.fanart = false; rejected.tvdb = false; },
