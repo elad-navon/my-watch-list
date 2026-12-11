@@ -506,6 +506,34 @@ async function runNowWatching() {
   await rerender(w, () => w.eval("main")());
   await waitFor(() => doc.querySelector(".nw-dim:not(.paused)"));
   check("still there after the page redraws", !!card("Alpha").querySelector(".nw-dim:not(.paused)"));
+
+  // The show's own page (desktop): a card above the name, the playing
+  // episode's tile marked, "Up next" reading "Watching now"; paused says so;
+  // a show not playing shows none of it.
+  const openShow = async id => {
+    if (!doc.querySelector("#msList")) { doc.getElementById("myShowsBtn").click(); await waitFor(() => doc.querySelector("#msList [data-doc]")); }
+    const all = doc.querySelector("#msTabs .sx-tab[data-tab='all']");
+    if (all) { all.click(); await sleep(100); }
+    if (!doc.getElementById("msDetail").hidden) { w.eval("msCloseDetail")(); await sleep(100); }
+    doc.querySelector(`#msList [data-doc="${id}"]`).click();
+    await waitFor(() => doc.querySelector("#msDetail .ms-d-title"));
+    await sleep(200);
+  };
+  await openShow("101");
+  const live = doc.querySelector("#msDetail .ms-live");
+  check("show page: the card above the name says what's playing and where",
+    live && !live.hidden && /Watching now/i.test(live.textContent) && /S2 E2/.test(live.textContent) && /23:12/.test(live.textContent) && /52% · 22 min left/.test(live.textContent),
+    live && live.textContent.replace(/\s+/g, " ").trim());
+  const tile = doc.querySelector('#msEps .ms-ep[data-ep="2-2"]');
+  check("show page: the playing episode's tile is marked with its time",
+    tile && tile.classList.contains("ms-ep-live") && /23:12 \/ 45:00/.test(tile.textContent), tile && tile.textContent.replace(/\s+/g, " ").trim());
+  check("show page: Up next reads Watching now", /Watching now/i.test(doc.getElementById("msNextH").textContent), doc.getElementById("msNextH").textContent);
+  await openShow("103");
+  const paused = doc.querySelector("#msDetail .ms-live");
+  check("show page: paused on the TV says Paused", paused && !paused.hidden && paused.classList.contains("paused") && /Paused/i.test(paused.textContent),
+    paused && paused.textContent.replace(/\s+/g, " ").trim());
+  await openShow("102");
+  check("show page: a show not playing has no card", doc.querySelector("#msDetail .ms-live").hidden && !doc.querySelector("#msEps .ms-ep-live"));
   return results;
 }
 

@@ -671,6 +671,7 @@ async function msBuildDetail(docId, show, token) {
       <div class="ms-hero-in">
         <div class="ms-d-top"><button type="button" class="ms-back" data-ep-back>&larr; ${msStandalone ? "Back" : "My Shows"}</button>${detail && tmdb != null ? `<span class="ms-pick"><button type="button" class="ms-back" data-ms-pick-toggle title="Change this page's picture">${IMAGE_PICK_ICON_SVG}Images</button></span>` : ""}</div>
         ${poster ? `<img class="ms-d-poster" src="${esc(poster)}" alt="">` : `<div class="ms-d-poster ms-pic-empty">${esc((title[0] || "?").toUpperCase())}</div>`}
+        <div class="ms-live" hidden></div>
         <div class="ms-d-info">
           <h1 class="ms-d-title">${esc(title)}</h1>
           <div class="ms-facts">${facts.join("")}</div>
@@ -714,7 +715,7 @@ async function msBuildDetail(docId, show, token) {
           </div>
         </section>
         <section class="ms-sec">
-          <div class="ms-sec-h"><h3 class="ms-h">${nextEp ? "Up next" : "Latest episode"}</h3></div>
+          <div class="ms-sec-h"><h3 class="ms-h" id="msNextH">${nextEp ? "Up next" : "Latest episode"}</h3></div>
           ${msEpisodeCard(nextEp || lastAired, nextEp ? "next" : "last", watched)}
           ${msWhatsNext(detail, upcoming, running)}
         </section>
@@ -737,7 +738,7 @@ async function msBuildDetail(docId, show, token) {
       const isNext = nextCode && nextCode.s === e.season && nextCode.e === e.episode;
       const date = e.date ? msDate(Date.parse(e.date)) : "No date yet";
       const tip = [`S${e.season} E${e.episode}`, e.title, date, w && watched.get(`${e.season}-${e.episode}`) ? `Watched ${msDate(Date.parse(watched.get(`${e.season}-${e.episode}`)))}` : ""].filter(Boolean).join(" · ");
-      return `<div class="ms-ep ${cls}${isNext ? " next" : ""}" title="${esc(tip)}">
+      return `<div class="ms-ep ${cls}${isNext ? " next" : ""}" data-ep="${e.season}-${e.episode}" title="${esc(tip)}">
         <span class="ms-chk">${w ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>` : ""}</span>
         <span class="ms-ep-num">E${e.episode}</span>
         <span class="ms-ep-title">${esc(e.title && !/^Episode\s+\d+$/i.test(e.title) ? e.title : "")}</span>
@@ -748,6 +749,7 @@ async function msBuildDetail(docId, show, token) {
     // Each episode's ratings, once they arrive (kept, so a season seen
     // before fills at once).
     fillEpisodeRatings(document.getElementById("msEps"), { imdb, tmdb }, list.filter(aired));
+    msPaintLive();
   };
   if (seasons.length) paintSeason(seasons.includes(startSeason) ? startSeason : seasons[0]);
   else document.getElementById("msEps").innerHTML = `<p class="ms-empty">No episode list for this show.</p>`;
@@ -758,6 +760,8 @@ async function msBuildDetail(docId, show, token) {
     };
   });
   pane.querySelector(".ms-back").onclick = () => history.back();
+  msLive = { docId, tmdb, imdb, eps };
+  msPaintLive();
   msFitHero();
   const pickRow = () => ({
     title, year: firstYear, imdbId: imdb, tmdbId: tmdb,
@@ -878,6 +882,69 @@ function msFitHero() {
   if (need > room) hero.style.setProperty("--ms-title-size", `${Math.floor(MS_TITLE_SIZE * (room / need) * 0.98)}px`);
 }
 window.addEventListener("resize", () => { if (document.getElementById("msDetail")) msFitHero(); });
+
+// "Watching now" on the desktop's show page: when Emby (tools/emby-bridge,
+// meta "emby" - embyNow, library.js) is playing an episode of the show
+// open here, a card above the name says which, where it's at and how long
+// is left, kept up to date as the bridge reports; and in the episodes
+// section that episode's tile is marked and filled to the point reached,
+// and "Up next" reads "Watching now". Gone once nothing of the show plays
+// (or the report is over 3 minutes old). Not on a phone.
+let msLive = null;    // { docId, tmdb, imdb, eps } of the page on screen
+let msLiveTimer = 0;
+const MS_LIVE_EQ = `<span class="ms-live-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+const MS_LIVE_PAUSE = `<span class="ms-live-pause" aria-hidden="true"><i></i><i></i></span>`;
+function msLiveNow() {
+  if (!msLive || typeof embyNow === "undefined" || !embyNow) return null;
+  if (Date.now() - Date.parse(embyNow.updatedAt || 0) >= EMBY_STALE_MS) return null;
+  const { docId, tmdb, imdb } = msLive;
+  return (embyNow.playing || []).find(x => x && x.s != null && x.e != null && (
+    (x.docId != null && String(x.docId) === String(docId)) ||
+    (x.tmdb != null && tmdb != null && String(x.tmdb) === String(tmdb)) ||
+    (!!x.imdb && x.imdb === imdb))) || null;
+}
+function msPaintLive() {
+  clearTimeout(msLiveTimer);
+  const pane = document.getElementById("msDetail");
+  const card = pane && pane.querySelector(".ms-live");
+  if (!card) return;
+  const nw = window.matchMedia(MS_PHONE_QUERY).matches ? null : msLiveNow();
+  pane.querySelectorAll(".ms-ep.ms-ep-live").forEach(el => { el.classList.remove("ms-ep-live"); el.style.removeProperty("--ms-live-pct"); el.querySelector(".ms-ep-now")?.remove(); });
+  const head = document.getElementById("msNextH");
+  if (head && head.dataset.text == null) head.dataset.text = head.textContent;
+  const wasShown = !card.hidden;
+  if (!nw) {
+    card.hidden = true;
+    card.innerHTML = "";
+    if (head) { head.classList.remove("ms-h-live"); head.textContent = head.dataset.text; }
+    if (wasShown) msFitHero();
+    return;
+  }
+  const pct = nw.len ? Math.min(100, Math.round((nw.pos / nw.len) * 100)) : 0;
+  const left = Math.max(0, Math.ceil(((nw.len || 0) - (nw.pos || 0)) / 60));
+  const ep = (msLive.eps || []).find(e => e.season === nw.s && e.episode === nw.e);
+  const name = ep && ep.title && !/^Episode\s+\d+$/i.test(ep.title) ? ep.title : "";
+  const icon = nw.paused ? MS_LIVE_PAUSE : MS_LIVE_EQ;
+  const time = nw.len ? `${playerTime(nw.pos)} <span>/ ${playerTime(nw.len)}</span>` : "";
+  card.classList.toggle("paused", !!nw.paused);
+  card.innerHTML = `
+    <div class="ms-live-row">${icon}<b class="ms-live-word">${nw.paused ? "Paused" : "Watching now"}</b>
+      <span class="ms-live-ep">${msCode(nw.s, nw.e)}${name ? ` · ${esc(name)}` : ""}</span>
+      <span class="ms-live-time">${time}</span></div>
+    ${nw.len ? `<div class="ms-live-bar"><i style="width:${pct}%"></i></div>
+    <div class="ms-live-sub">${pct}% · ${left} min left</div>` : ""}`;
+  card.hidden = false;
+  const tile = pane.querySelector(`.ms-ep[data-ep="${nw.s}-${nw.e}"]`);
+  if (tile) {
+    tile.classList.add("ms-ep-live");
+    tile.style.setProperty("--ms-live-pct", `${pct}%`);
+    tile.insertAdjacentHTML("beforeend", `<span class="ms-ep-now">${icon}<em>${nw.len ? `${playerTime(nw.pos)} / ${playerTime(nw.len)}` : nw.paused ? "Paused" : "Watching"}</em></span>`);
+  }
+  if (head) { head.classList.add("ms-h-live"); head.innerHTML = `${icon}${nw.paused ? "Paused" : "Watching now"}`; }
+  if (!wasShown) msFitHero();
+  // The report going stale (the computer off) takes it away without a new one.
+  msLiveTimer = setTimeout(msPaintLive, 60 * 1000);
+}
 
 // The size the page's backdrop loads at: the full picture, as it spans a
 // whole desktop screen (w1280 came out soft, stretched past its width).

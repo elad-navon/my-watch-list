@@ -284,7 +284,11 @@ async function openLibrary() {
     });
     // What's playing on Emby (tools/emby-bridge), for the top cards.
     if (library.backend.watchMeta) {
-      library.backend.watchMeta("emby", data => { embyNow = data; syncWatchingOrder() || applyNowWatching(); });
+      library.backend.watchMeta("emby", data => {
+        embyNow = data;
+        syncWatchingOrder() || applyNowWatching();
+        if (typeof msPaintLive === "function") msPaintLive(); // the show's page, if open (my-shows.js)
+      });
       library.backend.watchMeta("embyMarked", onEmbyMarked);
       // The bridge asking which library show an Emby series is (embyAsk),
       // and the answers given (embyAnswers).
