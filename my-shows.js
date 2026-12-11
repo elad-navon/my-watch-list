@@ -759,6 +759,7 @@ async function msBuildDetail(docId, show, token) {
   });
   pane.querySelector(".ms-back").onclick = () => history.back();
   msFitHero();
+  msPaintTitle(pane.querySelector(".ms-hero"), backdrop);
   const pickRow = () => ({
     title, year: firstYear, imdbId: imdb, tmdbId: tmdb,
     posterUrl: pane.querySelector("img.ms-d-poster") ? pane.querySelector("img.ms-d-poster").src : poster,
@@ -1005,9 +1006,64 @@ function msAllBackdrops(detail) {
   if (detail && detail.backdrop_path && !list.includes(detail.backdrop_path)) list.push(detail.backdrop_path);
   return list;
 }
-// Puts a picture on the page's backdrop.
+// Puts a picture on the page's backdrop (and the show's name in its colour).
 function msSetBackdrop(el, url) {
   el.style.backgroundImage = `url('${url}')`;
+  msPaintTitle(el.closest(".ms-hero"), url);
+}
+
+// The desktop's show name: metallic letters in a colour from the page's
+// picture - the hue most of it shares (Severance's green office, Slow
+// Horses' yellow street) - light at the top to dark at the bottom
+// (--ms-t1..4, style.css).
+// A picture with no clear colour (grey, black and white) keeps the gold.
+const msTitleHues = new Map(); // picture -> { h, s } or null
+async function msTitleHue(url) {
+  if (msTitleHues.has(url)) return msTitleHues.get(url);
+  let found = null;
+  try {
+    const img = await msLoadImage(url.replace(/\/t\/p\/[^/]+\//, "/t/p/w300/"));
+    const d = msPixels(img, 48, 27), bins = new Float32Array(36), hueSum = new Float32Array(36), satSum = new Float32Array(36);
+    let total = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, c = max - min;
+      if (c < 0.04 || l < 0.1 || l > 0.94) continue;
+      const s = c / (1 - Math.abs(2 * l - 1));
+      if (s < 0.1) continue;
+      let h = max === r ? ((g - b) / c) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
+      h = (h * 60 + 360) % 360;
+      // By area, softly favouring colour and mid-tones; skin (the faces in
+      // nearly every picture) counts less, or every show came out copper.
+      let w = Math.sqrt(s) * (1 - Math.abs(l - 0.5));
+      if (h >= 8 && h <= 48 && s < 0.75) w *= 0.3;
+      const k = Math.floor(h / 10);
+      bins[k] += w; hueSum[k] += h * w; satSum[k] += s * w; total += w;
+    }
+    // The strongest hue, counting its two neighbours (a colour spans bins).
+    let best = -1, bestW = 0;
+    for (let k = 0; k < 36; k++) {
+      const w = bins[k] + 0.5 * (bins[(k + 35) % 36] + bins[(k + 1) % 36]);
+      if (w > bestW) { bestW = w; best = k; }
+    }
+    if (best >= 0 && total > 4 && bins[best] > 0) found = { h: hueSum[best] / bins[best], s: satSum[best] / bins[best] };
+  } catch (e) { /* not readable: the gold stays */ }
+  msTitleHues.set(url, found);
+  return found;
+}
+async function msPaintTitle(hero, url) {
+  const inner = hero && hero.querySelector(".ms-hero-in");
+  if (!inner) return;
+  inner.dataset.titleFor = url || "";
+  ["--ms-t1", "--ms-t2", "--ms-t3", "--ms-t4"].forEach(v => inner.style.removeProperty(v));
+  if (!url) return;
+  const hue = await msTitleHue(url);
+  if (!hue || inner.dataset.titleFor !== url) return;
+  const h = Math.round(hue.h), s = Math.round(Math.min(0.85, Math.max(0.45, hue.s)) * 100);
+  inner.style.setProperty("--ms-t1", `hsl(${h} ${Math.round(s * 0.6)}% 92%)`);
+  inner.style.setProperty("--ms-t2", `hsl(${h} ${s}% 72%)`);
+  inner.style.setProperty("--ms-t3", `hsl(${h} ${s}% 54%)`);
+  inner.style.setProperty("--ms-t4", `hsl(${h} ${Math.round(s * 0.9)}% 32%)`);
 }
 // The picture an element shows as its background, or null.
 function msBgUrl(el) {
