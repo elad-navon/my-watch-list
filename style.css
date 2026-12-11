@@ -2928,40 +2928,24 @@
     .ms-mine { grid-column: 1 / -1; }
     .ms-d-two { grid-template-columns: minmax(0, 1fr); }
   }
-  @media (max-width: 980px) {
-    .ms-hero-in, .ms-d-body, .ms-detail > .ms-d-top { padding-left: 28px; padding-right: 28px; }
-  }
-  /* The desktop's top of a show's page, laid out like a magazine cover:
-     the picture at the top on its own (no veil, no poster) in its own
-     shape, 16:9 - as tall as the screen allows, and on a screen wider than
-     that, in the middle with its sides fading into the dark (never cut to
-     a thin strip). The show's name huge across its bottom edge (msFitHero
-     sizes it: one line, --ms-title-size), drawn in "difference" so it
-     reads on the picture and on the dark alike. Under it the ratings, the
-     story beside the count of episodes watched, then two ruled strips the
-     page's width: the show's facts and your dates (.ms-spec, .ms-you).
-     The phone's own layout (below) is apart. */
+  /* The desktop's show page uses the screen's whole width, as the home
+     page does. Its top, laid out like a magazine cover: the picture on its
+     own (no veil, no poster) in its own shape, 16:9; the show's name huge
+     (msFitHero sizes it: one line, --ms-title-size), drawn in "difference"
+     so it reads on the picture and on the dark alike; the ratings, the
+     story and the count of episodes watched; then two ruled strips across
+     the page: the show's facts and your dates (.ms-spec, .ms-you). On a
+     wide screen the picture keeps to the right, the text beside it on the
+     left; narrower, the picture is on top and the name across its bottom
+     edge. The phone's own layout (below) is apart. */
   @media (min-width: 721px) {
-    .ms-hero { isolation: isolate; --ms-band: clamp(300px, min(56.25vw, 100vh - 260px), 860px); }
-    /* No picture (yet): no tall empty band. */
-    .ms-hero:has(> .ms-backdrop:not([style])) { --ms-band: 150px; }
-    .ms-backdrop {
-      right: auto; bottom: auto; left: 50%; transform: translateX(-50%);
-      width: min(100%, var(--ms-band) * 16 / 9); height: var(--ms-band); background-position: center;
-      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(180deg, #000 82%, transparent 100%);
-      -webkit-mask-composite: source-in;
-      mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(180deg, #000 82%, transparent 100%);
-      mask-composite: intersect;
-    }
+    .ms-hero { isolation: isolate; }
+    .ms-hero-in, .ms-d-body, .ms-detail > .ms-d-top { padding-left: 32px; padding-right: 32px; }
+    .ms-backdrop { bottom: auto; background-position: center; }
     .ms-backdrop::after { background: linear-gradient(180deg, rgba(5, 7, 10, 0.5) 0%, rgba(5, 7, 10, 0) 18%); }
     .ms-d-poster, .ms-facts, .ms-genres, .ms-links, .ms-ringrow, .ms-mine > .ms-stats { display: none; }
-    .ms-hero-in {
-      grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-      grid-template-areas: "title title" "scores mine" "over mine" "spec spec" "you you";
-      grid-template-rows: auto auto 1fr; gap: 24px 56px; align-items: start;
-      padding-top: calc(var(--ms-band) - var(--ms-title-size, 120px) * 0.42); padding-bottom: 40px;
-    }
-    .ms-hero-in > .ms-d-top { position: absolute; top: 18px; left: max(40px, calc((100% - 1440px) / 2)); right: max(40px, calc((100% - 1440px) / 2)); justify-content: space-between; }
+    .ms-hero-in { gap: 22px 0; padding-bottom: 40px; }
+    .ms-hero-in > .ms-d-top { position: absolute; top: 18px; left: 32px; right: 32px; justify-content: space-between; }
     .ms-d-top .ms-back { background: rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
     .ms-d-info { display: contents; }
     .ms-d-title {
@@ -2978,7 +2962,7 @@
     /* The two strips: a label over each value, in the same six columns so
        their dividers line up. */
     .ms-spec { grid-area: spec; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-    .ms-you { grid-area: you; margin-top: -24px; border-top: 0; }
+    .ms-you { grid-area: you; margin-top: -22px; border-top: 0; }
     .ms-spec > div { display: grid; align-content: start; gap: 5px; padding: 12px 16px; border-left: 1px solid var(--border); min-width: 0; }
     .ms-spec > div:first-child { border-left: 0; padding-left: 0; }
     .ms-spec dt { color: var(--muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -2986,22 +2970,60 @@
     .ms-spec .ms-net img { height: 16px; }
     .ms-spec .ms-link { background: none; border: 0; padding: 0; font-size: inherit; }
     .ms-spec .ms-link:hover { color: #fde68a; }
-    .ms-mine { grid-area: mine; gap: 12px; padding: 0; background: none; border: 0; box-shadow: none; }
+    /* Yours: the count, and beside it the status and the buttons to move it. */
+    .ms-mine { grid-area: mine; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px 28px; padding: 0; background: none; border: 0; box-shadow: none; }
+    .ms-tally { grid-column: 1; grid-row: 1 / span 2; font-family: "Barlow Condensed", "Segoe UI", Arial, sans-serif; font-weight: 700; font-size: 5.4rem; line-height: 0.85; font-variant-numeric: tabular-nums; }
+    .ms-tally span { color: #5b6b7d; }
+    .ms-tally-sub { grid-column: 1; grid-row: 3; color: var(--muted); font-size: 0.88rem; }
+    .ms-mine-status { grid-column: 2; grid-row: 1; justify-content: flex-start; }
+    .ms-status-pick { grid-column: 2; grid-row: 2 / span 2; }
     .ms-pill { background: none; color: var(--ms-c); padding: 0; letter-spacing: 0.12em; }
     .ms-pill i { background: var(--ms-c); }
-    .ms-tally { font-family: "Barlow Condensed", "Segoe UI", Arial, sans-serif; font-weight: 700; font-size: 5.4rem; line-height: 0.85; font-variant-numeric: tabular-nums; }
-    .ms-tally span { color: #5b6b7d; }
-    .ms-tally-sub { margin-top: -4px; color: var(--muted); font-size: 0.88rem; }
   }
+  /* A wide screen: the picture at the right edge, as large as the screen's
+     height allows (16:9) while leaving the text at least about 500px; its
+     left and bottom edges fade into the dark. The text sits beside it, in
+     the middle of its height (an empty rise above and below - the grid's
+     "." rows); the strips start under the picture (::before holds its
+     place in the grid). */
+  @media (min-width: 1101px) {
+    .ms-hero { --ms-pic-w: min(clamp(300px, 100vh - 240px, 860px) * 16 / 9, 100vw - 540px); --ms-pic-h: calc(var(--ms-pic-w) * 9 / 16); }
+    .ms-hero:has(> .ms-backdrop:not([style])) { --ms-pic-h: 300px; }
+    .ms-backdrop {
+      left: auto; right: 0; width: var(--ms-pic-w); height: var(--ms-pic-h);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16%), linear-gradient(180deg, #000 80%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(90deg, transparent 0, #000 16%), linear-gradient(180deg, #000 80%, transparent 100%);
+      mask-composite: intersect;
+    }
+    .ms-hero-in {
+      grid-template-columns: minmax(0, 1fr) calc(var(--ms-pic-w) * 0.9 - 32px);
+      grid-template-areas: ". pic" "title pic" "scores pic" "over pic" "mine pic" ". pic" "spec spec" "you you";
+      grid-template-rows: 1fr auto auto auto auto 1fr auto auto;
+      padding-top: 76px;
+    }
+    .ms-hero-in::before { content: ""; grid-area: pic; height: calc(var(--ms-pic-h) - 76px - 22px); }
+    .ms-hero-in > :is(.ms-d-title, .ms-scores, .ms-overview, .ms-mine) { margin-right: 40px; }
+  }
+  /* Narrower: the picture whole across the top (16:9, its sides fading on
+     a screen wider than it), the name across its bottom edge. */
   @media (min-width: 721px) and (max-width: 1100px) {
-    .ms-hero-in { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 22px 32px; }
-    .ms-you { margin-top: -22px; }
+    .ms-hero { --ms-band: clamp(300px, min(56.25vw, 100vh - 260px), 860px); }
+    .ms-hero:has(> .ms-backdrop:not([style])) { --ms-band: 150px; }
+    .ms-backdrop {
+      left: 50%; right: auto; transform: translateX(-50%); width: min(100%, var(--ms-band) * 16 / 9); height: var(--ms-band);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(180deg, #000 82%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(180deg, #000 82%, transparent 100%);
+      mask-composite: intersect;
+    }
+    .ms-hero-in {
+      grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "scores" "over" "mine" "spec" "you";
+      padding-top: calc(var(--ms-band) - var(--ms-title-size, 120px) * 0.42);
+    }
     .ms-spec { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .ms-spec > div:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
     .ms-spec > div:nth-child(n + 4) { border-top: 1px solid var(--border); }
-  }
-  @media (min-width: 721px) and (max-width: 980px) {
-    .ms-hero-in > .ms-d-top { left: 28px; right: 28px; }
   }
   @media (max-width: 720px) {
     .ms-spec, .ms-tally, .ms-tally-sub { display: none; }
