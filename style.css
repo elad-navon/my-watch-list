@@ -2758,7 +2758,8 @@
   .ms-row-when { text-align: right; font-size: 0.82rem; color: var(--muted); }
 
   /* A show's page: over the list, which keeps its place. The hero is
-     always dark (the show's backdrop under a dark veil), in both themes. */
+     always dark, in both themes. These are the phone's rules and what both
+     share; the desktop's own layout (a magazine cover) is further down. */
   .ms-detail { position: absolute; inset: 0; z-index: 3; overflow-y: auto; overflow-x: hidden; background: var(--bg); color: var(--text); }
   .ms-d-loading { display: grid; place-items: center; padding: 160px 0; }
   .ms-hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--border); background: #0b1118; }
@@ -2769,61 +2770,25 @@
     background: linear-gradient(90deg, rgba(5, 7, 10, 0.95) 0%, rgba(5, 7, 10, 0.86) 40%, rgba(5, 7, 10, 0.45) 75%, rgba(5, 7, 10, 0.65) 100%),
                 linear-gradient(0deg, rgba(5, 7, 10, 0.9) 0%, transparent 40%);
   }
-  /* Desktop: the hero is about 3.2 times as wide as it is tall, and a
-     16:9 backdrop stretched across it lost its top and bottom. Instead the
-     whole picture sits in the middle, a blurred, enlarged copy of it
-     filling the sides (--ms-bd: the picture, set beside background-image).
-     The phone layout has its own, below. */
-  @media (min-width: 721px) {
-    .ms-backdrop { background-image: none !important; overflow: hidden; }
-    .ms-backdrop::before {
-      content: ""; position: absolute; inset: -40px;
-      background: var(--ms-bd, none) center / cover no-repeat; filter: blur(24px) brightness(0.6);
-    }
-    /* The sharp picture, 16:9 at full height in the middle, its sides
-       fading into the blurred copy instead of ending in a hard line. */
-    .ms-backdrop .ms-backdrop-sharp {
-      display: block; position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 16 / 9; transform: translateX(-50%);
-      background: var(--ms-bd, none) center / cover no-repeat;
-      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 80%, transparent 100%);
-      mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 80%, transparent 100%);
-    }
-  }
-  .ms-backdrop-sharp { display: none; }
   .ms-hero-in {
-    position: relative; display: grid; grid-template-columns: var(--ms-poster-w, 240px) minmax(0, 1fr) 330px; gap: 22px 32px; align-items: start;
+    position: relative; display: grid; gap: 22px 32px; align-items: start;
     padding: 18px max(40px, calc((100% - 1440px) / 2)) 34px; color: #eef3f8;
     --text: #eef3f8; --muted: #a9b8c9; --border: rgba(255, 255, 255, 0.18); --accent: #38bdf8;
   }
   .ms-d-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
-  /* The Images button beside Back (on a phone at the line's other end)
-     and its menu: Change poster / Change background. */
+  /* The Images button beside Back (on a phone at the line's other end). */
   .ms-pick { position: relative; }
   .ms-pick svg { width: 17px; height: 17px; flex: none; }
-  .ms-pick-menu {
-    position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; display: grid; gap: 2px; padding: 5px; min-width: 190px;
-    background: #16202b; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
-  }
-  .ms-pick-menu[hidden] { display: none; }
   /* The image picker opens over the show's page too (.sx-overlay, 160). */
   #imagePickerOverlay { z-index: 170; }
-  .ms-pick-menu button {
-    display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 7px; padding: 8px 10px;
-    color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap;
-  }
-  .ms-pick-menu button:hover, .ms-pick-menu button:focus-visible { background: rgba(56, 189, 248, 0.15); color: var(--gold); outline: none; }
   .ms-back {
     display: inline-flex; align-items: center; gap: 6px; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--border);
     color: var(--text); font: inherit; font-weight: 600; font-size: 0.92rem; padding: 8px 14px; border-radius: 9px; cursor: pointer;
   }
   .ms-back:hover { border-color: var(--gold); color: var(--gold); }
   .ms-detail > .ms-d-top { padding: 18px max(40px, calc((100% - 1440px) / 2)); }
-  /* The poster, the text and the box on the right: one top line and one
-     bottom line - msFitHero sets all three to the taller of the text and
-     the box, the poster as wide as that height makes it (--ms-poster-w). */
   .ms-d-poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; border: 1px solid rgba(251, 191, 36, 0.4); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); }
   .ms-d-info { min-width: 0; display: flex; flex-direction: column; gap: 15px; }
-  .ms-d-info > .ms-links { margin-top: auto; }
   .ms-d-title {
     margin: 0; font-family: "Barlow Condensed", "Segoe UI", Arial, sans-serif; font-weight: 700; font-size: clamp(2rem, 3.4vw, 3rem);
     line-height: 1.02; letter-spacing: 0.02em; text-transform: uppercase; text-wrap: balance;
@@ -2960,12 +2925,74 @@
 
   @media (prefers-reduced-motion: reduce) { .ms-poster { transition: none; } }
   @media (max-width: 1100px) {
-    .ms-hero-in { grid-template-columns: var(--ms-poster-w, 190px) minmax(0, 1fr); }
     .ms-mine { grid-column: 1 / -1; }
     .ms-d-two { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 980px) {
     .ms-hero-in, .ms-d-body, .ms-detail > .ms-d-top { padding-left: 28px; padding-right: 28px; }
+  }
+  /* The desktop's top of a show's page, laid out like a magazine cover:
+     the picture across the top on its own (no veil over it, no poster), the
+     show's name huge across its bottom edge (msFitHero sizes it: one line,
+     --ms-title-size), drawn in "difference" so it reads on the picture and
+     on the dark alike; under it the story as a lead paragraph, a fact sheet
+     (.ms-spec) and the count of episodes watched. The phone's own layout
+     (below) is apart. */
+  @media (min-width: 721px) {
+    .ms-hero { isolation: isolate; --ms-band: clamp(300px, 33vw, 500px); }
+    /* No picture (yet): no tall empty band. */
+    .ms-hero:has(> .ms-backdrop:not([style])) { --ms-band: 150px; }
+    .ms-backdrop { bottom: auto; height: var(--ms-band); background-position: center 30%; }
+    .ms-backdrop::after { background: linear-gradient(180deg, rgba(5, 7, 10, 0.5) 0%, rgba(5, 7, 10, 0) 20%); }
+    .ms-d-poster, .ms-facts, .ms-genres, .ms-links, .ms-ringrow { display: none; }
+    .ms-hero-in {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(260px, 0.9fr);
+      grid-template-areas: "title title scores" "over spec mine";
+      gap: 30px 48px; padding-top: calc(var(--ms-band) - var(--ms-title-size, 120px) * 0.42); padding-bottom: 40px;
+    }
+    /* No story: the fact sheet takes its place. */
+    .ms-hero-in:not(:has(.ms-overview)) { grid-template-areas: "title title scores" "spec spec mine"; }
+    .ms-hero-in > .ms-d-top { position: absolute; top: 18px; left: max(40px, calc((100% - 1440px) / 2)); right: max(40px, calc((100% - 1440px) / 2)); justify-content: space-between; }
+    .ms-d-top .ms-back { background: rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    .ms-d-info { display: contents; }
+    .ms-d-title {
+      grid-area: title; align-self: end; font-size: var(--ms-title-size, 120px); line-height: 0.82; letter-spacing: 0;
+      white-space: nowrap; text-wrap: nowrap; color: #fff; mix-blend-mode: difference;
+    }
+    .ms-d-title.ms-title-wrap { white-space: normal; text-wrap: balance; }
+    .ms-scores { grid-area: scores; align-self: end; justify-content: flex-end; gap: 10px 24px; }
+    .ms-score { background: none; border: 0; padding: 0; gap: 8px; }
+    .ms-score-logo { min-width: 0; height: 20px; font-size: 0.66rem; }
+    .ms-score b { font-size: 2.1rem; }
+    .ms-overview::first-letter { float: left; font-weight: 600; font-size: 4.2em; line-height: 0.8; padding: 0.06em 0.1em 0 0; color: #fbbf24; }
+    .ms-overview { grid-area: over; max-width: none; font-family: "Fraunces", Georgia, serif; font-size: 1.14rem; line-height: 1.6; color: #dfe6ee; }
+    .ms-spec { grid-area: spec; display: grid; margin: 0; font-size: 0.92rem; }
+    .ms-spec > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 22px; padding: 8px 0; border-top: 1px solid var(--border); }
+    .ms-spec > div:last-child { border-bottom: 1px solid var(--border); }
+    .ms-spec dt { flex: none; color: var(--muted); }
+    .ms-spec dd { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 12px; font-weight: 600; text-align: right; }
+    .ms-spec .ms-net img { height: 16px; }
+    .ms-spec .ms-link { background: none; border: 0; padding: 0; font-size: inherit; }
+    .ms-spec .ms-link:hover { color: #fde68a; }
+    .ms-mine { grid-area: mine; gap: 10px; padding: 0; background: none; border: 0; box-shadow: none; }
+    .ms-pill { background: none; color: var(--ms-c); padding: 0; letter-spacing: 0.12em; }
+    .ms-pill i { background: var(--ms-c); }
+    .ms-tally { font-family: "Barlow Condensed", "Segoe UI", Arial, sans-serif; font-weight: 700; font-size: 5.4rem; line-height: 0.85; font-variant-numeric: tabular-nums; }
+    .ms-tally span { color: #5b6b7d; }
+    .ms-tally-sub { margin-top: -4px; color: var(--muted); font-size: 0.88rem; }
+    .ms-mine > .ms-stats { gap: 0; margin-top: 6px; }
+    .ms-mine .ms-stats div { justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--border); }
+    .ms-mine .ms-fill { display: none; }
+  }
+  @media (min-width: 721px) and (max-width: 1100px) {
+    .ms-hero-in, .ms-hero-in:not(:has(.ms-overview)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "title title" "scores scores" "over over" "spec mine"; }
+    .ms-scores { justify-content: flex-start; }
+  }
+  @media (min-width: 721px) and (max-width: 980px) {
+    .ms-hero-in > .ms-d-top { left: 28px; right: 28px; }
+  }
+  @media (max-width: 720px) {
+    .ms-spec, .ms-tally, .ms-tally-sub { display: none; }
   }
   @media (max-width: 720px) {
     /* No Back button on a phone - the phone's own Back does it; Images

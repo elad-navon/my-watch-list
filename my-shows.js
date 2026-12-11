@@ -413,8 +413,8 @@ function msRenderList() {
 
 function msKeyHandler(e) {
   if (e.key !== "Escape") return;
-  // The image picker or the Images menu closes first, on its own.
-  if (document.getElementById("imagePickerOverlay") || document.querySelector(".ms-pick-menu:not([hidden])")) return;
+  // The image picker closes first, on its own.
+  if (document.getElementById("imagePickerOverlay")) return;
   if (!document.getElementById("msDetail").hidden) history.back();
   else msClosePage();
 }
@@ -588,22 +588,23 @@ async function msBuildDetail(docId, show, token) {
   const firstYear = detail && detail.first_air_date ? detail.first_air_date.slice(0, 4) : show.year;
   const running = detail && (detail.status === "Returning Series" || detail.in_production);
   const lastYear = detail && detail.last_air_date ? detail.last_air_date.slice(0, 4) : null;
-  if (firstYear) facts.push(`<b>${esc(firstYear)}${running ? " – now" : lastYear && lastYear !== String(firstYear) ? ` – ${esc(lastYear)}` : ""}</b>`);
+  const years = firstYear ? `${firstYear}${running ? " – now" : lastYear && lastYear !== String(firstYear) ? ` – ${lastYear}` : ""}` : "";
+  if (years) facts.push(`<b>${esc(years)}</b>`);
   const net = detail && latestNetwork(detail);
-  if (net) {
-    const logo = resolveNetworkLogoUrl(net.name, net.logo_path);
-    facts.push(logo ? `<span class="ms-net" title="${esc(net.name)}"><img src="${esc(logo)}" alt="${esc(net.name)}"></span>` : `<span>${esc(net.name)}</span>`);
-  }
+  const netLogo = net ? resolveNetworkLogoUrl(net.name, net.logo_path) : null;
+  const netHtml = !net ? "" : netLogo ? `<span class="ms-net" title="${esc(net.name)}"><img src="${esc(netLogo)}" alt="${esc(net.name)}"></span>` : `<span>${esc(net.name)}</span>`;
+  if (net) facts.push(netHtml);
   const slot = running ? msTimeSlot(eps) : null;
   if (slot) facts.push(`<span>${esc(slot)}</span>`);
   const seasons = [...new Set(eps.map(e => e.season))];
   const seasonCount = (detail && detail.number_of_seasons) || seasons.length;
-  if (seasonCount) facts.push(`<span>${seasonCount} season${seasonCount === 1 ? "" : "s"} · ${eps.length || (detail && detail.number_of_episodes) || 0} episodes</span>`);
+  const seasonsText = seasonCount ? `${seasonCount} season${seasonCount === 1 ? "" : "s"} · ${eps.length || (detail && detail.number_of_episodes) || 0} episodes` : "";
+  if (seasonsText) facts.push(`<span>${seasonsText}</span>`);
   if (avgRuntime) facts.push(`<span>~${Math.round(avgRuntime)} min</span>`);
   const age = detail && extractContentRating(detail);
   if (age) facts.push(`<span class="ms-age">${esc(age)}</span>`);
-  if (detail && detail.status === "Ended") facts.push(`<span class="ms-ended">Ended</span>`);
-  if (detail && detail.status === "Canceled") facts.push(`<span class="ms-ended">Canceled</span>`);
+  const endedAs = detail && (detail.status === "Ended" || detail.status === "Canceled") ? detail.status : "";
+  if (endedAs) facts.push(`<span class="ms-ended">${endedAs}</span>`);
 
   // Scores
   const score = (cls, label, value, suffix, sub) => value == null ? "" : `
@@ -621,6 +622,16 @@ async function msBuildDetail(docId, show, token) {
     imdb ? `<a class="ms-link" href="https://www.imdb.com/title/${esc(imdb)}/" target="_blank" rel="noopener">IMDb &#8599;</a>` : "",
     tmdb != null ? `<a class="ms-link" href="https://www.themoviedb.org/tv/${esc(tmdb)}" target="_blank" rel="noopener">TMDB &#8599;</a>` : "",
   ].join("");
+  // The desktop's fact sheet (the facts line, genres and links, one ruled
+  // row each); a phone keeps the line and the chips.
+  const specRows = [
+    ["Aired", years ? `${esc(years)}${endedAs ? ` <span class="ms-ended">${endedAs}</span>` : ""}` : ""],
+    ["Network", net ? `${netHtml}${slot ? `<span>${esc(slot)}</span>` : ""}` : slot ? esc(slot) : ""],
+    ["Seasons", seasonsText],
+    ["Runtime", [avgRuntime ? `~${Math.round(avgRuntime)} min` : "", age ? `<span class="ms-age">${esc(age)}</span>` : ""].filter(Boolean).join(" ")],
+    ["Genre", ((detail && detail.genres) || []).map(g => esc(g.name)).join(", ")],
+    ["Links", links],
+  ].filter(([, v]) => v);
 
   // My progress
   const tab = msTab(show.status);
@@ -655,10 +666,10 @@ async function msBuildDetail(docId, show, token) {
   pane.style.setProperty("--ms-c", tab.color);
   pane.innerHTML = `
     <section class="ms-hero">
-      ${backdrop ? `<div class="ms-backdrop" style="background-image:url('${esc(backdrop)}');--ms-bd:url('${esc(backdrop)}')"><div class="ms-backdrop-sharp"></div></div>` : `<div class="ms-backdrop"><div class="ms-backdrop-sharp"></div></div>`}
+      <div class="ms-backdrop"${backdrop ? ` style="background-image:url('${esc(backdrop)}')"` : ""}></div>
       ${tallArt ? `<div class="ms-backdrop-tall" style="background-image:url('${esc(tallArt)}')"></div>` : ""}
       <div class="ms-hero-in">
-        <div class="ms-d-top"><button type="button" class="ms-back" data-ep-back>&larr; ${msStandalone ? "Back" : "My Shows"}</button>${detail && tmdb != null ? `<span class="ms-pick"><button type="button" class="ms-back" data-ms-pick-toggle aria-haspopup="menu" aria-expanded="false" title="Change this page's pictures">${IMAGE_PICK_ICON_SVG}Images <span aria-hidden="true">&#9662;</span></button><span class="ms-pick-menu" role="menu" hidden><button type="button" role="menuitem" data-ms-pick="poster">${IMAGE_PICK_ICON_SVG}Change poster</button><button type="button" role="menuitem" data-ms-pick="banner">${IMAGE_PICK_ICON_SVG}Change background</button></span></span>` : ""}</div>
+        <div class="ms-d-top"><button type="button" class="ms-back" data-ep-back>&larr; ${msStandalone ? "Back" : "My Shows"}</button>${detail && tmdb != null ? `<span class="ms-pick"><button type="button" class="ms-back" data-ms-pick-toggle title="Change this page's picture">${IMAGE_PICK_ICON_SVG}Images</button></span>` : ""}</div>
         ${poster ? `<img class="ms-d-poster" src="${esc(poster)}" alt="">` : `<div class="ms-d-poster ms-pic-empty">${esc((title[0] || "?").toUpperCase())}</div>`}
         <div class="ms-d-info">
           <h1 class="ms-d-title">${esc(title)}</h1>
@@ -667,11 +678,14 @@ async function msBuildDetail(docId, show, token) {
           ${genres ? `<div class="ms-genres">${genres}</div>` : ""}
           ${detail && detail.overview ? `<p class="ms-overview">${esc(detail.overview)}</p>` : ""}
           ${links ? `<div class="ms-links">${links}</div>` : ""}
+          ${specRows.length ? `<dl class="ms-spec">${specRows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
         </div>
         <aside class="ms-mine">
           <div class="ms-mine-status"><span class="ms-pill"><i></i>${esc(tab.label)}</span><span class="ms-mine-sub">${statusSub}</span></div>
           <div class="ms-status-pick" role="group" aria-label="Move to">${MS_TABS.map(t =>
             `<button type="button" class="ms-status-btn" data-status="${t.id}" style="--ms-c:${t.color}" aria-pressed="${t.id === show.status}">${t.label}</button>`).join("")}</div>
+          <div class="ms-tally">${watchedCount}${airedCount ? `<span>/${airedCount}</span>` : ""}</div>
+          <div class="ms-tally-sub">${airedCount ? (left ? `${left} left to watch` : "All aired episodes watched") : "episodes watched"}</div>
           <div class="ms-ringrow">
             <svg class="ms-ring" viewBox="0 0 100 100" role="img" aria-label="${pct}% watched">
               <circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="10"></circle>
@@ -744,7 +758,6 @@ async function msBuildDetail(docId, show, token) {
   });
   pane.querySelector(".ms-back").onclick = () => history.back();
   msFitHero();
-  msWirePickMenu(pane);
   const pickRow = () => ({
     title, year: firstYear, imdbId: imdb, tmdbId: tmdb,
     posterUrl: pane.querySelector("img.ms-d-poster") ? pane.querySelector("img.ms-d-poster").src : poster,
@@ -752,18 +765,13 @@ async function msBuildDetail(docId, show, token) {
     posterPaths: images.posterPaths || [],
     backdropPaths: msAllBackdrops(detail),
   });
-  pane.querySelectorAll("[data-ms-pick]").forEach(b => {
-    b.onclick = () => msPickImage(pane, b.dataset.msPick, pickRow());
-  });
-  // On a phone Images changes the one big picture, straight away (no menu).
+  // Images changes the page's one picture: the big tall one on a phone, the
+  // wide one across the top on a desktop (which shows no poster).
   const pickToggle = pane.querySelector("[data-ms-pick-toggle]");
   if (pickToggle) {
-    const openMenu = pickToggle.onclick;
-    pickToggle.onclick = e => (window.matchMedia(MS_PHONE_QUERY).matches ? msPickTall(pane, pickRow(), detail) : openMenu(e));
+    pickToggle.onclick = () => (window.matchMedia(MS_PHONE_QUERY).matches ? msPickTall(pane, pickRow(), detail) : msPickImage(pane, "banner", pickRow()));
   }
   if (detail && poster && !savedBackdrop && !pagePick.pageBannerPath) msUpgradeBackdrop(pane, token, detail, tmdb, poster, backdrop);
-  const posterImg = pane.querySelector("img.ms-d-poster");
-  if (posterImg && !posterImg.complete) posterImg.addEventListener("load", msFitHero, { once: true });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(msFitHero);
   pane.querySelectorAll(".ms-status-btn").forEach(b => {
     b.onclick = () => msChangeStatus(docId, b.dataset.status, title, show.year);
@@ -847,42 +855,26 @@ function msWireCastRow(row) {
   paintArrows();
 }
 
-// The top of a show's page in one block: the poster, the text and the box
-// on the right start and end on the same lines. Their height is the taller
-// of the text and the box (as each lays out on its own); the poster takes
-// it, as wide as a poster that tall (at most 340px - cropped a little past
-// that), the box and the text stretch to it (the box's dates and the
-// links go to its foot). The poster's width changes the text's, so it's
-// measured again until it settles. Not on a phone (its own layout), and
-// below 1100px the box sits under the other two: just those two then.
-const MS_POSTER_MAX_W = 340;
+// The desktop's big title: as large as fits its place on one line (up to
+// MS_TITLE_MAX px), so a short name is huge and a long one smaller; past
+// MS_TITLE_MIN it wraps instead. Its size also sets how far the text below
+// the picture starts (--ms-title-size, style.css). Not on a phone.
+const MS_TITLE_MAX = 200, MS_TITLE_MIN = 72;
 function msFitHero() {
   const pane = document.getElementById("msDetail");
   if (!pane || pane.hidden) return;
   const hero = pane.querySelector(".ms-hero-in");
-  const poster = pane.querySelector(".ms-d-poster");
-  const info = pane.querySelector(".ms-d-info");
-  const mine = pane.querySelector(".ms-mine");
-  if (!hero || !poster || !info || !mine) return;
-  const clear = () => {
-    [poster, info, mine].forEach(el => el.style.removeProperty("height"));
-    hero.style.removeProperty("--ms-poster-w");
-  };
-  clear();
-  if (window.innerWidth <= 720) return;
-  let h = 0;
-  for (let i = 0; i < 4; i++) {
-    [info, mine].forEach(el => el.style.removeProperty("height"));
-    const sameRow = Math.abs(mine.offsetTop - info.offsetTop) < 2;
-    const next = Math.ceil(Math.max(info.offsetHeight, sameRow ? mine.offsetHeight : 0));
-    if (Math.abs(next - h) < 2) break;
-    h = next;
-    hero.style.setProperty("--ms-poster-w", `${Math.min(MS_POSTER_MAX_W, Math.round(h * 2 / 3))}px`);
-  }
-  const sameRow = Math.abs(mine.offsetTop - info.offsetTop) < 2;
-  poster.style.height = `${h}px`;
-  info.style.height = `${h}px`;
-  if (sameRow) mine.style.height = `${h}px`;
+  const title = pane.querySelector(".ms-d-title");
+  if (!hero || !title) return;
+  hero.style.removeProperty("--ms-title-size");
+  title.classList.remove("ms-title-wrap");
+  if (window.matchMedia(MS_PHONE_QUERY).matches) return;
+  hero.style.setProperty("--ms-title-size", `${MS_TITLE_MAX}px`);
+  const room = title.clientWidth, need = title.scrollWidth;
+  if (!room || !need) return;
+  const size = Math.floor(MS_TITLE_MAX * Math.min(1, room / need) * 0.98);
+  if (size < MS_TITLE_MIN) title.classList.add("ms-title-wrap");
+  hero.style.setProperty("--ms-title-size", `${Math.max(MS_TITLE_MIN, size)}px`);
 }
 window.addEventListener("resize", () => { if (document.getElementById("msDetail")) msFitHero(); });
 
@@ -1009,11 +1001,9 @@ function msAllBackdrops(detail) {
   if (detail && detail.backdrop_path && !list.includes(detail.backdrop_path)) list.push(detail.backdrop_path);
   return list;
 }
-// Puts a picture on the page's backdrop: as its background (the phone) and
-// as --ms-bd (the desktop's sharp middle and blurred sides - style.css).
+// Puts a picture on the page's backdrop.
 function msSetBackdrop(el, url) {
   el.style.backgroundImage = `url('${url}')`;
-  el.style.setProperty("--ms-bd", `url('${url}')`);
 }
 // The picture an element shows as its background, or null.
 function msBgUrl(el) {
@@ -1056,54 +1046,16 @@ function msPickTall(pane, pickRow, detail) {
     el.style.backgroundImage = `url('${url}')`;
   }, base);
 }
-// The Images button's small menu (Change poster / Change background):
-// opens under it, closes on a choice, a click elsewhere or Escape.
-function msWirePickMenu(pane) {
-  const toggle = pane.querySelector("[data-ms-pick-toggle]");
-  const menu = pane.querySelector(".ms-pick-menu");
-  if (!toggle || !menu) return;
-  const close = () => {
-    menu.hidden = true;
-    toggle.setAttribute("aria-expanded", "false");
-    document.removeEventListener("click", outside, true);
-    document.removeEventListener("keydown", esc);
-  };
-  const outside = e => { if (!toggle.parentElement.contains(e.target) || e.target.closest("[data-ms-pick]")) close(); };
-  const esc = e => { if (e.key === "Escape") close(); };
-  toggle.onclick = () => {
-    if (!menu.hidden) return close();
-    menu.hidden = false;
-    toggle.setAttribute("aria-expanded", "true");
-    document.addEventListener("click", outside, true);
-    document.addEventListener("keydown", esc);
-  };
-}
-// The page's own poster or background (mode "poster" / "banner"), chosen in
-// the home page's image picker and kept for this show's page only.
+// The page's own background (mode "banner"), chosen in the home page's
+// image picker and kept for this show's page only.
 function msPickImage(pane, mode, pickRow) {
-  const base = mode === "banner" ? "https://image.tmdb.org/t/p/w1280" : "https://image.tmdb.org/t/p/w342";
+  const base = "https://image.tmdb.org/t/p/w1280";
   openImagePickerFor(pickRow, mode, entry => {
-    const paths = mode === "banner" ? pickRow.backdropPaths : pickRow.posterPaths;
-    const path = entry.index != null ? paths[entry.index] : entry.url;
+    const path = entry.index != null ? pickRow.backdropPaths[entry.index] : entry.url;
     if (!path) return;
     saveImageOverride(pickRow.tmdbId, mode, path, "page");
-    const url = entry.index != null ? base + path : entry.url;
-    if (mode === "banner") {
-      const el = pane.querySelector(".ms-backdrop");
-      if (el) msSetBackdrop(el, url);
-      return;
-    }
-    let img = pane.querySelector("img.ms-d-poster");
-    if (!img) {
-      const empty = pane.querySelector(".ms-d-poster");
-      if (!empty) return;
-      img = document.createElement("img");
-      img.className = "ms-d-poster";
-      img.alt = "";
-      empty.replaceWith(img);
-    }
-    img.addEventListener("load", msFitHero, { once: true });
-    img.src = url;
+    const el = pane.querySelector(".ms-backdrop");
+    if (el) msSetBackdrop(el, entry.index != null ? base + path : entry.url);
   }, base);
 }
 async function msUpgradeBackdrop(pane, token, detail, tmdbId, posterUrl, shownUrl) {
