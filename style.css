@@ -2984,7 +2984,7 @@
   /* The desktop's show page uses the screen's whole width, as the home
      page does. Its top, laid out like a magazine cover: the picture on its
      own (no veil, no poster) in its own shape, 16:9; the show's name huge
-     (msFitHero sizes it: one line, --ms-title-size), in metallic gold
+     (msFitHero: one size for all, a long name wraps; --ms-title-size), in metallic gold
      letters; the ratings, the
      story and the count of episodes watched; then two ruled strips across
      the page: the show's facts and your dates (.ms-spec, .ms-you). On a

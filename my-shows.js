@@ -856,11 +856,12 @@ function msWireCastRow(row) {
   paintArrows();
 }
 
-// The desktop's big title: as large as fits its place on one line (up to
-// MS_TITLE_MAX px), so a short name is huge and a long one smaller; past
-// MS_TITLE_MIN it wraps instead. Its size also sets how far the text below
-// the picture starts (--ms-title-size, style.css). Not on a phone.
-const MS_TITLE_MAX = 200, MS_TITLE_MIN = 72;
+// The desktop's big title: one size for every show (MS_TITLE_SIZE px), so
+// a short name and a long one look alike; a name too long for one line
+// wraps. Only a single word too long for its place even then is made
+// smaller. Its size also sets how far the text below the picture starts
+// (--ms-title-size, style.css). Not on a phone.
+const MS_TITLE_SIZE = 110;
 function msFitHero() {
   const pane = document.getElementById("msDetail");
   if (!pane || pane.hidden) return;
@@ -870,12 +871,11 @@ function msFitHero() {
   hero.style.removeProperty("--ms-title-size");
   title.classList.remove("ms-title-wrap");
   if (window.matchMedia(MS_PHONE_QUERY).matches) return;
-  hero.style.setProperty("--ms-title-size", `${MS_TITLE_MAX}px`);
+  hero.style.setProperty("--ms-title-size", `${MS_TITLE_SIZE}px`);
+  if (!title.clientWidth || title.scrollWidth <= title.clientWidth) return;
+  title.classList.add("ms-title-wrap");
   const room = title.clientWidth, need = title.scrollWidth;
-  if (!room || !need) return;
-  const size = Math.floor(MS_TITLE_MAX * Math.min(1, room / need) * 0.98);
-  if (size < MS_TITLE_MIN) title.classList.add("ms-title-wrap");
-  hero.style.setProperty("--ms-title-size", `${Math.max(MS_TITLE_MIN, size)}px`);
+  if (need > room) hero.style.setProperty("--ms-title-size", `${Math.floor(MS_TITLE_SIZE * (room / need) * 0.98)}px`);
 }
 window.addEventListener("resize", () => { if (document.getElementById("msDetail")) msFitHero(); });
 
