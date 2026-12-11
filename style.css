@@ -3034,6 +3034,35 @@
     .ms-status-pick { grid-column: 2; grid-row: 2 / span 2; }
     .ms-pill { background: none; color: var(--ms-c); padding: 0; letter-spacing: 0.12em; }
     .ms-pill i { background: var(--ms-c); }
+    /* "Watching now" (msPaintLive): a gold-framed card above the name with
+       the episode, the time as a player shows it, a progress bar and the
+       minutes left; the bars bounce like the home page's (transform only),
+       a pause sign when paused. The playing episode's tile is framed and
+       filled to the point reached, and "Up next" reads "Watching now". */
+    .ms-live { grid-area: live; max-width: 560px; padding: 12px 16px; border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 10px; background: rgba(251, 191, 36, 0.08); font-family: "Montserrat", sans-serif; }
+    .ms-live[hidden] { display: none; }
+    .ms-live-row { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+    .ms-live-word { color: #fbbf24; font-weight: 800; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; }
+    .ms-live-ep { color: #e8edf3; font-weight: 700; font-size: 0.86rem; min-width: 0; }
+    .ms-live-time { margin-left: auto; color: #fff; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ms-live-time span { color: var(--muted); font-weight: 600; }
+    .ms-live-bar { margin-top: 10px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+    .ms-live-bar i { display: block; height: 100%; border-radius: 2px; background: #fbbf24; }
+    .ms-live-sub { margin-top: 6px; color: var(--muted); font-size: 0.74rem; font-weight: 600; }
+    .ms-live-eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; flex: none; }
+    .ms-live-eq i { width: 4px; height: 100%; background: #fbbf24; border-radius: 1px; transform-origin: bottom; transform: scaleY(0.25); animation: nw-eq 0.9s ease-in-out infinite; will-change: transform; }
+    .ms-live-eq i:nth-child(2) { animation-delay: -0.3s; }
+    .ms-live-eq i:nth-child(3) { animation-delay: -0.6s; }
+    .ms-live-eq i:nth-child(4) { animation-delay: -0.15s; }
+    .ms-live-pause { display: inline-flex; gap: 4px; height: 16px; flex: none; }
+    .ms-live-pause i { width: 5px; height: 100%; background: #cfd6de; border-radius: 1px; }
+    @media (prefers-reduced-motion: reduce) { .ms-live-eq i { animation: none; transform: scaleY(0.6); } }
+    .ms-ep.ms-ep-live { border-color: #fbbf24; background: linear-gradient(90deg, rgba(251, 191, 36, 0.22) var(--ms-live-pct, 0%), rgba(251, 191, 36, 0.05) var(--ms-live-pct, 0%)); }
+    .ms-ep.ms-ep-live > :is(.ms-chk, .ms-ep-date) { display: none; }
+    .ms-ep-now { display: flex; align-items: center; gap: 8px; }
+    .ms-ep-now em { font-style: normal; font-family: "Montserrat", sans-serif; font-weight: 800; font-size: 0.66rem; letter-spacing: 0.05em; color: #fbbf24; text-transform: uppercase; }
+    .ms-ep-now .ms-live-eq, .ms-ep-now .ms-live-pause { position: absolute; top: 10px; right: 10px; }
+    .ms-h.ms-h-live { display: flex; align-items: center; gap: 10px; color: #fbbf24; }
   }
   /* A wide screen: the picture at the right edge, as large as the screen's
      height allows (16:9) while leaving the text at least about 500px; its
@@ -3058,6 +3087,13 @@
       padding-top: 76px;
     }
     .ms-hero-in::before { content: ""; grid-area: pic; height: calc(var(--ms-pic-h) - 76px - 22px); }
+    /* Watching now: its own row above the name, kept clear of the picture
+       (the text column runs under the picture's faded left tenth). */
+    .ms-hero-in:has(> .ms-live:not([hidden])) {
+      grid-template-areas: ". pic" "live pic" "title pic" "scores pic" "over pic" "mine pic" ". pic" "spec spec" "you you";
+      grid-template-rows: 1fr auto auto auto auto auto 1fr auto auto;
+    }
+    .ms-hero-in > .ms-live { margin-right: calc(var(--ms-pic-w) * 0.1 + 24px); }
     .ms-hero-in > :is(.ms-d-title, .ms-scores, .ms-overview, .ms-mine) { margin-right: 40px; }
   }
   /* Narrower: the picture whole across the top (16:9, its sides fading on
@@ -3076,6 +3112,7 @@
       grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "scores" "over" "mine" "spec" "you";
       padding-top: calc(var(--ms-band) - var(--ms-title-size, 120px) * 0.42);
     }
+    .ms-hero-in:has(> .ms-live:not([hidden])) { grid-template-areas: "title" "live" "scores" "over" "mine" "spec" "you"; }
     .ms-spec { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .ms-spec > div:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
     .ms-spec > div:nth-child(n + 4) { border-top: 1px solid var(--border); }
