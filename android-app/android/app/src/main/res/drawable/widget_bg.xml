@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Airing Next widget's panel: petrol blue, rounded, a faint yellow edge. -->
+<!-- The Airing Next widget's panel: petrol blue, square, a faint yellow edge. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient android:angle="270" android:startColor="#FF2F6170" android:endColor="#FF234C59" />
-    <corners android:radius="20dp" />
     <stroke android:width="1dp" android:color="#29FBBF24" />
 </shape>
